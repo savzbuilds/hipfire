@@ -644,18 +644,23 @@ impl Qwen4EpRowGatherHook {
     ) -> Result<Self, String> {
         let owners = seal.seal.owner_ranks();
         let ranks = seal.seal.ranks();
-        if rank != seal.rank
-            || owners.len() != QWEN4_EP_OWNER_EXPERTS
-            || owners
-                .iter()
-                .enumerate()
-                .any(|(expert, &owner)| owner != expert % ranks)
-        {
+        let first_bad = owners
+            .iter()
+            .enumerate()
+            .find(|(expert, &owner)| owner != expert % ranks)
+            .map(|(expert, &owner)| (expert, owner));
+        // Fork generalization: the sealed plan's expert count is authoritative
+        // (256 for Qwen4-35B-A3B, 512 for Flash-Next); the gather computes
+        // owners in-kernel as e % ranks, so any sealed count is sound here.
+        let plan_experts = seal.seal.plans()[0].n_experts();
+        if rank != seal.rank || owners.len() != plan_experts || first_bad.is_some() {
             return Err(format!(
                 "qwen4 EP row gather: rank {rank} (sealed rank {}) ownership over {} experts is \
-                 not the expert-modulo placement the gather kernel reads",
+                 not the expert-modulo placement the gather kernel reads \
+                 (ranks={ranks}, first mismatch={first_bad:?}, owners[0..8]={:?})",
                 seal.rank,
-                owners.len()
+                owners.len(),
+                &owners[..owners.len().min(8)]
             ));
         }
         Ok(Self {
