@@ -812,7 +812,7 @@ pub fn qwen4_request_admission(
 /// Exact architectures Qwen4 expert parallelism is admitted on: the EP gather
 /// and the grouped MoE route are certified on gfx1100 (7900 XTX) and gfx1201
 /// (R9700). Every rank must be the SAME one of them (homogeneous).
-pub const QWEN4_EP_ARCHS: [&str; 2] = ["gfx1100", "gfx1201"];
+pub const QWEN4_EP_ARCHS: [&str; 3] = ["gfx1100", "gfx1201", "gfx1200"];
 
 /// The refusal for a safetensors directory handed to a Flash-Next (qwen4) load.
 pub(crate) const QWEN4_SAFETENSORS_REFUSAL: &str = "qwen4: safetensors is a conversion input, \
