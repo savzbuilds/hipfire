@@ -178,6 +178,16 @@ implemented — that opt-out errors). Non-standard ROCm layouts (e.g. nixpkgs
 splitting `librccl` out of the ROCm root) set `HIPFIRE_RCCL_LIB` to the full
 `librccl.so` path; the loader tries that before the ROCm root candidates.
 
+Opt-in alternative (feature `gfx12-comm` of `hipfire-runtime`, default off):
+`HIPFIRE_TP_BACKEND=gfx12-spsc` routes the peer-copy phase of
+`all_reduce_sum_f32_peer` through gfx12-comm's atomic-free SPSC exchange
+over pinned coherent GTT (dual gfx1200/gfx1201 pairs only; requires the
+SPSC code object from savz-amd-gfx1200-rust `scripts/build-hsaco.sh`, path
+overridable via `HIPFIRE_GFX12_SPSC_CO`). This backend is intended for
+consumer dual-Radeon rigs where one GPU has no PCIe AtomicOps and RCCL
+collectives fail dispatch; arithmetic order and scratch layout match the
+peer route, and any unavailability falls back to it with a log line.
+
 ### Peer / fabric checks (host)
 
 ```sh

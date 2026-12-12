@@ -57,6 +57,7 @@ pub mod eval_common;
 /// only). Every slot transition goes through railgun's `SlotBank` typestate tokens.
 pub mod expert_cache;
 pub mod external_rows;
+pub mod gfx12_tp;
 pub mod gguf;
 pub mod hfq;
 pub mod hfq_parallel;
