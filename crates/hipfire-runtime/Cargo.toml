@@ -122,8 +122,8 @@ sha2.workspace = true
 # decoder rather than a transcription. `hipfire-cpu` is a leaf (rayon only).
 hipfire-cpu = { path = "../hipfire-cpu" }
 # External gfx12 crates (MIT) from savz-amd-gfx1200-rust, pinned by rev.
-gfx12-comm = { git = "https://github.com/savzbuilds/savz-amd-gfx1200-rust", rev = "0950aea3826fc6ea7a36901d67b9189b8bb8ed48", package = "gfx12-comm", optional = true }
-gfx12-hip = { git = "https://github.com/savzbuilds/savz-amd-gfx1200-rust", rev = "0950aea3826fc6ea7a36901d67b9189b8bb8ed48", package = "gfx12-hip", optional = true }
+gfx12-comm = { git = "https://github.com/savzbuilds/savz-amd-gfx1200-rust", rev = "b57a2489ec9aac8bfb3e78e983216d70ffdc912f", package = "gfx12-comm", optional = true }
+gfx12-hip = { git = "https://github.com/savzbuilds/savz-amd-gfx1200-rust", rev = "b57a2489ec9aac8bfb3e78e983216d70ffdc912f", package = "gfx12-hip", optional = true }
 
 # Examples in this crate (bench_qwen35_mq4, dflash_spec_demo, etc.)
 # consume the arch crates. These are dev-dependencies — cargo refuses

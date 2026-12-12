@@ -220,8 +220,8 @@ impl Spec {
         format!("mq_i4_moe_gemv_pm_{}", arch.name())
     }
     pub fn validate(&self) -> R {
-        if !matches!(self.arch, Arch::Gfx1151 | Arch::Gfx1201) {
-            return Err("mq_i4_moe_gemv builder is exact-gfx1151 / gfx1201 only".into());
+        if !matches!(self.arch, Arch::Gfx1151 | Arch::Gfx1201 | Arch::Gfx1200) {
+            return Err("mq_i4_moe_gemv builder is exact-gfx1151 / gfx1201 / gfx1200 only".into());
         }
         Ok(())
     }

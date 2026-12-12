@@ -52007,9 +52007,10 @@ pub(crate) const QWEN4_MOE_DOWN_GP_PM_ENTRIES: [&str; 2] = [
     "qwen4_moe_down_iu4_sym_gp_pm_gfx1201_nt8",
 ];
 const QWEN4_MOE_SYM_CHECK_GFX1201_MODULE: &str = "qwen4_moe_sym_check_gfx1201";
-const QWEN4_MOE_SYM_PM_MODULE: [&str; 2] = [
+const QWEN4_MOE_SYM_PM_MODULE: [&str; 3] = [
     "qwen4_moe_iu4_sym_pm_gfx1151",
     "qwen4_moe_iu4_sym_pm_gfx1201",
+    "qwen4_moe_iu4_sym_pm_gfx1200",
 ];
 /// Expert-run entries `[arch][nt8]` (block 128, several 16-slot tiles per weight stream): NT4 on
 /// VRAM-resident experts; on gfx1201 NT8 when the layer's experts are host-mapped (twice the reuse
@@ -52018,7 +52019,7 @@ const QWEN4_MOE_SYM_PM_MODULE: [&str; 2] = [
 /// per expert reach 128, [`qwen4_moe_sym_nt8_selected`]); the resident down entry is always the NT4 incumbent (the NT8
 /// down is slower resident). The reported pair can therefore be mixed (gate/up NT8, down NT4).
 /// Every entry is bitwise the module's 16-slot entries, the ORACLE's anchor.
-const QWEN4_MOE_SYM_PM_GATE_UP: [[&str; 2]; 2] = [
+const QWEN4_MOE_SYM_PM_GATE_UP: [[&str; 2]; 3] = [
     [
         "qwen4_moe_gate_up_silu_iu4_sym_pm_gfx1151_nt4",
         "qwen4_moe_gate_up_silu_iu4_sym_pm_gfx1151_nt4",
@@ -52027,8 +52028,12 @@ const QWEN4_MOE_SYM_PM_GATE_UP: [[&str; 2]; 2] = [
         "qwen4_moe_gate_up_silu_iu4_sym_pm_gfx1201_nt4",
         "qwen4_moe_gate_up_silu_iu4_sym_pm_gfx1201_nt8",
     ],
+    [
+        "qwen4_moe_gate_up_silu_iu4_sym_pm_gfx1200_nt4",
+        "qwen4_moe_gate_up_silu_iu4_sym_pm_gfx1200_nt4",
+    ],
 ];
-const QWEN4_MOE_SYM_PM_DOWN: [[&str; 2]; 2] = [
+const QWEN4_MOE_SYM_PM_DOWN: [[&str; 2]; 3] = [
     [
         "qwen4_moe_down_iu4_sym_pm_gfx1151_nt4",
         "qwen4_moe_down_iu4_sym_pm_gfx1151_nt4",
@@ -52036,6 +52041,10 @@ const QWEN4_MOE_SYM_PM_DOWN: [[&str; 2]; 2] = [
     [
         "qwen4_moe_down_iu4_sym_pm_gfx1201_nt4",
         "qwen4_moe_down_iu4_sym_pm_gfx1201_nt8",
+    ],
+    [
+        "qwen4_moe_down_iu4_sym_pm_gfx1200_nt4",
+        "qwen4_moe_down_iu4_sym_pm_gfx1200_nt4",
     ],
 ];
 
@@ -52575,6 +52584,10 @@ pub(crate) fn slab_k2_raw(arch: &str, codec: u8) -> Option<(&'static str, [&'sta
         ("gfx1201", 0) => Some((
             QWEN4_MOE_SYM_PM_MODULE[1],
             [QWEN4_MOE_SYM_PM_GATE_UP[1][0], QWEN4_MOE_SYM_PM_DOWN[1][0]],
+        )),
+        ("gfx1200", 0) => Some((
+            QWEN4_MOE_SYM_PM_MODULE[2],
+            [QWEN4_MOE_SYM_PM_GATE_UP[2][0], QWEN4_MOE_SYM_PM_DOWN[2][0]],
         )),
         ("gfx1201", 1) => Some((
             QWEN4_MOE_SYM_W3_PM_MODULE,
