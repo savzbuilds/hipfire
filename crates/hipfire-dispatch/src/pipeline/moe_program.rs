@@ -3239,9 +3239,15 @@ fn lower_decode<'a>(
             // The gather fills exactly the ten expanded rows the grouped
             // indexed down wrote; every other decode lowering either folds
             // inside its down kernel or follows a different EP contract.
+            // Fork generalization: the row gather's semantic requirement is
+            // an expanded-row down feeding a separate combine, not the
+            // Flash-Next-geometry sealed route name. Symmetric-MQ4 EP2
+            // (35B-A3B geometry) lowers through the generic stages whose
+            // down already writes expanded rows.
             let grouped = selection
                 .route
-                .is_some_and(MoeRouteCapability::is_sealed_grouped);
+                .is_some_and(MoeRouteCapability::is_sealed_grouped)
+                || params.down_writes_expanded();
             if !grouped
                 || !combine_after_down
                 || params.batch_size != 1
