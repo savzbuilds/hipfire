@@ -85,6 +85,10 @@ pub struct Gfx1150;
 /// RDNA4 (Navi 48).
 #[derive(Clone, Copy, Debug)]
 pub struct Gfx1201;
+/// RDNA4 (Navi 44): the gfx1201 instruction family under its own target name
+/// (fork addition for RX 9060 XT support; identical waits/barrier/MMA law).
+#[derive(Clone, Copy, Debug)]
+pub struct Gfx1200;
 /// CDNA3 (MI300X), wave64.
 #[derive(Clone, Copy, Debug)]
 pub struct Gfx942;
@@ -99,6 +103,7 @@ impl sealed::Sealed for Gfx1100 {}
 impl sealed::Sealed for Gfx1151 {}
 impl sealed::Sealed for Gfx1150 {}
 impl sealed::Sealed for Gfx1201 {}
+impl sealed::Sealed for Gfx1200 {}
 impl Target for Gfx1100 {
     const NAME: &'static str = "gfx1100";
     const LDS_BYTES: u32 = 65536;
@@ -123,6 +128,12 @@ impl Target for Gfx1201 {
     type Waits = Gfx12Waits;
     type Barrier = Split;
 }
+impl Target for Gfx1200 {
+    const NAME: &'static str = "gfx1200";
+    const LDS_BYTES: u32 = 65536;
+    type Waits = Gfx12Waits;
+    type Barrier = Split;
+}
 
 /// Split-barrier capability: `Workgroup::signal` / `Workgroup::wait_arrived`.
 #[diagnostic::on_unimplemented(
@@ -143,3 +154,4 @@ impl MmaIu4 for Gfx1100 {}
 impl MmaIu4 for Gfx1151 {}
 impl MmaIu4 for Gfx1150 {}
 impl MmaIu4 for Gfx1201 {}
+impl MmaIu4 for Gfx1200 {}

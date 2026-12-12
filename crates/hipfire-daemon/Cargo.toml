@@ -26,6 +26,7 @@ flash-attn-ck = [
 ]
 serve-fault-inject = ["hipfire-runtime/serve-fault-inject", "hipfire-generate/serve-fault-inject"]
 ep-fault-inject = ["hipfire-loader/ep-fault-inject", "hipfire-runtime/ep-fault-inject"]
+gfx12-comm = ["hipfire-runtime/gfx12-comm"]
 qwen4-dev-profiles = [
     "hipfire-loader/qwen4-dev-profiles",
     "hipfire-generate/qwen4-dev-profiles",

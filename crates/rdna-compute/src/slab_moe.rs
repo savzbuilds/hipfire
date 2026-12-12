@@ -40,6 +40,8 @@ use std::ffi::c_void;
 
 /// Module key of the embedded gfx1201 K1 certified builder image.
 pub const MQ_I4_MOE_GEMV_MODULE: &str = "mq_i4_moe_gemv_pm_gfx1201";
+/// Module key of the embedded gfx1200 K1 builder image (fork addition).
+pub const MQ_I4_MOE_GEMV_GFX1200_MODULE: &str = "mq_i4_moe_gemv_pm_gfx1200";
 /// Module key of the embedded gfx1151 K1 certified builder image (MQ4 and W3 symbols).
 pub const MQ_I4_MOE_GEMV_GFX1151_MODULE: &str = "mq_i4_moe_gemv_pm_gfx1151";
 
@@ -384,6 +386,25 @@ static SLAB_GFX1201: SlabArchKernels = SlabArchKernels {
     },
 };
 
+/// gfx1200 (Navi 44): same K1 builder family as gfx1201 emitted for the
+/// gfx1200 triple (fork addition). Shared planner; gfx1200 tile mask image.
+static SLAB_GFX1200: SlabArchKernels = SlabArchKernels {
+    arch: "gfx1200",
+    plan_module: PLAN_MODULE_SHARED,
+    plan_src: plan_src_shared,
+    mq4_k1: SlabK1 {
+        module: MQ_I4_MOE_GEMV_GFX1200_MODULE,
+        image: kernels::MQ_I4_MOE_GEMV_PM_GFX1200,
+        symbols: MQ_I4_MOE_GEMV_SYMBOLS[1],
+    },
+    k3: None,
+    tile_mask: SlabTileMask::Embedded {
+        module: crate::moe::EP_TILE_MASK_PM_GFX1200_SYMBOL,
+        image: kernels::EP_TILE_MASK_PM_GFX1200,
+        symbol: crate::moe::EP_TILE_MASK_PM_GFX1200_SYMBOL,
+    },
+};
+
 static SLAB_GFX1100: SlabArchKernels = SlabArchKernels {
     arch: "gfx1100",
     plan_module: PLAN_MODULE_GFX1100,
@@ -490,6 +511,7 @@ static SLAB_COLD_GFX1151_E8P: SlabCold = SlabCold {
 pub fn slab_arch_kernels(arch: &str) -> Option<&'static SlabArchKernels> {
     match arch {
         "gfx1201" => Some(&SLAB_GFX1201),
+        "gfx1200" => Some(&SLAB_GFX1200),
         "gfx1100" => Some(&SLAB_GFX1100),
         "gfx1151" => Some(&SLAB_GFX1151),
         _ => None,
@@ -2774,7 +2796,7 @@ mod tests {
     }
 
     #[test]
-    fn arch_table_covers_exactly_gfx1201_gfx1100_and_gfx1151() {
+    fn arch_table_covers_exactly_gfx1201_gfx1100_gfx1151_and_gfx1200() {
         assert_eq!(
             slab_arch_kernels("gfx1201").map(|k| k.arch),
             Some("gfx1201")
@@ -2787,8 +2809,12 @@ mod tests {
             slab_arch_kernels("gfx1151").map(|k| k.arch),
             Some("gfx1151")
         );
+        assert_eq!(
+            slab_arch_kernels("gfx1200").map(|k| k.arch),
+            Some("gfx1200")
+        );
         for other in [
-            "gfx942", "gfx906", "gfx1101", "gfx1200", "gfx1100x", "gfx1151x", "GFX1151", "",
+            "gfx942", "gfx906", "gfx1101", "gfx1100x", "gfx1151x", "GFX1151", "",
         ] {
             assert!(slab_arch_kernels(other).is_none(), "{other}");
         }

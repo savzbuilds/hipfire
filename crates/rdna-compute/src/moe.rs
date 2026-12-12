@@ -5155,6 +5155,8 @@ pub const QWEN4_EP_OWNER_ASSIGN_MAX_RANKS: usize = 4;
 /// builder (PeaceMaker) image of [`Gpu::ep_tile_mask`] (`peacemaker-isa emit --kernel
 /// ep_tile_mask_pm --arch gfx1201|gfx1100`).
 pub const EP_TILE_MASK_PM_GFX1201_SYMBOL: &str = "ep_tile_mask_pm_gfx1201";
+/// gfx1200 tile-mask module key (fork addition).
+pub const EP_TILE_MASK_PM_GFX1200_SYMBOL: &str = "ep_tile_mask_pm_gfx1200";
 pub const EP_TILE_MASK_PM_GFX1100_SYMBOL: &str = "ep_tile_mask_pm_gfx1100";
 /// Module key / device symbol of the two-rank specialization of
 /// [`Gpu::ep_gather_grouped_rows_by_tile_owner`] (`peacemaker-isa emit --kernel

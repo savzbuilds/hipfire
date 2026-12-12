@@ -54,7 +54,7 @@ use crate::{
     reg::Live,
     Arch, Builder, Emitted, KernargLayout, KernelSpec, RegPlan, V,
 };
-use peacemaker_author::{End, Gfx1151, Gfx1201, Scc, Target, WgUniform, Workgroup};
+use peacemaker_author::{End, Gfx1151, Gfx1200, Gfx1201, Scc, Target, WgUniform, Workgroup};
 
 type Wg<'b, T> = Workgroup<'b, T, Builder>;
 
@@ -84,6 +84,7 @@ macro_rules! on_target {
         match $arch {
             Arch::Gfx1151 => $body(&mut Workgroup::<Gfx1151, Builder>::new($b)?, $($arg),*),
             Arch::Gfx1201 => $body(&mut Workgroup::<Gfx1201, Builder>::new($b)?, $($arg),*),
+            Arch::Gfx1200 => $body(&mut Workgroup::<Gfx1200, Builder>::new($b)?, $($arg),*),
             a => Err(format!("qwen4_moe_sym: no typed target for {}", a.name())),
         }
     };
@@ -353,8 +354,8 @@ impl Spec {
         }
     }
     pub fn validate(self) -> Result<(), String> {
-        if !matches!(self.arch, Arch::Gfx1151 | Arch::Gfx1201) {
-            return Err("qwen4_moe_sym: built for gfx1151 and gfx1201 only".into());
+        if !matches!(self.arch, Arch::Gfx1151 | Arch::Gfx1201 | Arch::Gfx1200) {
+            return Err("qwen4_moe_sym: built for gfx1151, gfx1201 and gfx1200 only".into());
         }
         // gfx11 operands are twice gfx12's per lane: NT8 exceeds the VGPR file.
         let max_nt = if self.arch.gfx12() { 8 } else { 4 };

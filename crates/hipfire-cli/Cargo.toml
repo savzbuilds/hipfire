@@ -10,6 +10,10 @@ name = "hipfire"
 path = "src/main.rs"
 
 
+[features]
+# gfx12-comm: atomic-free SPSC TP backend (savz-amd-gfx1200-rust, MIT).
+gfx12-comm = ["hipfire-runtime/gfx12-comm"]
+
 [dependencies]
 anyhow.workspace = true
 bytes = "1"

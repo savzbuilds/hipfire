@@ -4670,6 +4670,10 @@ pub const QWEN4_MOE_IU4_SYM_PM_GFX1150: &[u8] =
     include_bytes!("../../../kernels/qwen4_moe_iu4_sym_pm_gfx1150.hxaco");
 pub const QWEN4_MOE_IU4_SYM_PM_GFX1201: &[u8] =
     include_bytes!("../../../kernels/qwen4_moe_iu4_sym_pm_gfx1201.hxaco");
+/// gfx1200 K2 image (`peacemaker-isa emit --kernel qwen4_moe_sym --epi all
+/// --arch gfx1200`, fork addition).
+pub const QWEN4_MOE_IU4_SYM_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/qwen4_moe_iu4_sym_pm_gfx1200.hxaco");
 /// DESIGN F1: drop-zero planar twin of [`QWEN4_MOE_IU4_SYM_PM_GFX1201`] (module
 /// `qwen4_moe_iu4_sym_p_pm_gfx1201`, `peacemaker-isa emit --kernel qwen4_moe_sym_p --arch gfx1201`):
 /// the NT4/NT8 gate/up(silu) and down entries over `MQ4G256V2P`/`MQ4G128V2P` tensors, 64-byte
@@ -5130,6 +5134,11 @@ pub const QWEN4_SLAB_TILE_MASK_SRC: &str =
 /// 96-byte pointer-table ABI; generation does not certify codec admission.
 pub const MQ_I4_MOE_GEMV_PM_GFX1201: &[u8] =
     include_bytes!("../../../kernels/mq_i4_moe_gemv_pm_gfx1201.hxaco");
+/// gfx1200 (Navi 44) K1 image: same emitter kernel as gfx1201, emitted for
+/// gfx1200 (fork addition; gfx1200 is the gfx12 ISA family under its own
+/// ELF triple). M7-certified byte-exact at emit time.
+pub const MQ_I4_MOE_GEMV_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/mq_i4_moe_gemv_pm_gfx1200.hxaco");
 /// Narrow gfx1151 K1 diagnostic/reference module. Wide production uses its
 /// Cn image's tiled twin; this image retains its genuine narrow consumers.
 pub const MQ_I4_MOE_GEMV_PM_GFX1151: &[u8] =
@@ -5137,6 +5146,8 @@ pub const MQ_I4_MOE_GEMV_PM_GFX1151: &[u8] =
 /// Bare lowercase SHA-256 of the gfx1201 narrow+rowtile K1 image.
 pub const MQ_I4_MOE_GEMV_PM_GFX1201_SHA256: &str =
     include_str!("../../../kernels/mq_i4_moe_gemv_pm_gfx1201.hxaco.sha256");
+pub const MQ_I4_MOE_GEMV_PM_GFX1200_SHA256: &str =
+    include_str!("../../../kernels/mq_i4_moe_gemv_pm_gfx1200.hxaco.sha256");
 /// SHA-256 of the unchanged gfx1151 diagnostic/reference image.
 pub const MQ_I4_MOE_GEMV_PM_GFX1151_SHA256: &str =
     "443f03cf0eed10bf1d6b34dd61ecb22c72fe00d5c72c4de3c9405374aeee9633";
@@ -10929,6 +10940,10 @@ pub const QWEN4_EP_OWNER_ASSIGN_PINNED_PM_GFX1201: &[u8] =
 /// ids with every tile of a non-owned expert set to the -1 sentinel.
 pub const EP_TILE_MASK_PM_GFX1201: &[u8] =
     include_bytes!("../../../kernels/ep_tile_mask_pm_gfx1201.hxaco");
+/// gfx1200 tile-mask image (`peacemaker-isa emit --kernel ep_tile_mask_pm
+/// --arch gfx1200`, fork addition).
+pub const EP_TILE_MASK_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/ep_tile_mask_pm_gfx1200.hxaco");
 /// Certified builder module of the same tile mask for gfx1100 (`peacemaker-isa emit --kernel
 /// ep_tile_mask_pm --arch gfx1100`). Used only by the sealed expert-slab codec split
 /// ([`crate::Gpu::qwen4_slab_tile_masks`]); the owner-routed EP exchange stays gfx1201-only.
