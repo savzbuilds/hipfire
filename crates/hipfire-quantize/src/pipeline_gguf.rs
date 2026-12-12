@@ -396,6 +396,12 @@ pub(crate) fn run_gguf_pipeline(
         let is_norm = gguf_is_norm_tensor(&info.name);
         let is_embed = gguf_is_embed_tensor(&info.name);
         let is_2d = info.shape.len() == 2;
+        // GGUF shape is [inner, outer]: shape[0] is the contiguous row
+        // length (quantizer K), shape[1] the row count (quantizer M).
+        // tensor_to_f32 preserves GGUF order, so calls below pass
+        // m = shape[1], k = shape[0] (= k_dim). (Previously swapped at
+        // most sites: flat FWHT quantizers only false-panicked the
+        // K%256 assert when rows%256 != 0, e.g. qwen4exp K=260 rows.)
         let k_dim = if is_2d { info.shape[0] } else { n_elements };
 
         // Translate to the safetensors-style name `hipfire_runtime::hfq::load_weights_hfq`
@@ -431,8 +437,8 @@ pub(crate) fn run_gguf_pipeline(
             let f32_data = gguf_input::tensor_to_f32(info, raw);
             quant_params += n_elements as u64;
             if let Some(dt) = crate::model_filter::fixed_tier_dtype_for(&out_name) {
-                let m = info.shape[0] as usize;
-                let k = info.shape[1] as usize;
+                let m = info.shape[1] as usize;
+                let k = info.shape[0] as usize;
                 if k % 256 != 0 && matches!(dt, "mq2v2" | "mq3v2" | "mq4v2" | "mq5v2" | "mq6v2") {
                     eprintln!(
                         "error: fixed-tier dtype {dt} requires K%256==0 for {out_name} (K={k})"
@@ -575,52 +581,52 @@ pub(crate) fn run_gguf_pipeline(
                 }
                 GgufFormat::Hfp4 => {
                     // No HFP6 variant in v1. Promote6 for HFP4 stays at HFP4G32 (4.25 bpw).
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_hfp4g32_2d(&f32_data, m, k);
                     (q, QuantType::HFP4G32, 32u32, "HFP4G32")
                 }
                 GgufFormat::Mfp4 => {
                     // No MFP6 variant. Promote6 for MFP4 stays at MFP4G32 (4.25 bpw).
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mfp4g32_2d(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MFP4G32, 32u32, "MFP4G32")
                 }
                 GgufFormat::Mfp4Lloyd => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mfp4g32_lloyd_2d(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MFP4G32Lloyd, 32u32, "MFP4G32Lloyd")
                 }
                 GgufFormat::Mfp4P => {
                     // No MFP6 variant. Promote6 for mfp4+P stays at MFP4G32P (4.25 bpw).
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mfp4g32_p_2d(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MFP4G32P, 32u32, "MFP4G32P")
                 }
                 GgufFormat::Mfp4E8 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mfp4g32_e8_2d(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MFP4G32E8, 32u32, "MFP4G32E8")
                 }
                 GgufFormat::Mfp4E8Soa => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mfp4g32_e8_soa_2d(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MFP4G32E8SOA, 32u32, "MFP4G32E8SOA")
                 }
                 GgufFormat::Mfp3E8 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mfp3g32_e8_2d(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MFP3G32E8, 32u32, "MFP3G32E8")
                 }
                 GgufFormat::Mfp2E8 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mfp2g32_e8_2d(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MFP2G32E8, 32u32, "MFP2G32E8")
                 }
@@ -657,21 +663,21 @@ pub(crate) fn run_gguf_pipeline(
                     (q, QuantType::MQ4G256, 256u32, "MQ4G256")
                 }
                 GgufFormat::Mq4V2 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mq4g256v2(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MQ4G256V2, 256u32, "MQ4G256V2")
                 }
                 GgufFormat::Mq4V2Lloyd => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let r = quantize_mq4g256v2_lloyd(&f32_data, m, k, &signs1, &signs2);
                     lloyd_levels = Some(r.levels);
                     (r.data, QuantType::MQ4G256V2L, 256u32, "MQ4G256V2L")
                 }
                 GgufFormat::Mq4C => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mq4cg256(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MQ4CG256, 256u32, "MQ4CG256")
                 }
@@ -680,26 +686,26 @@ pub(crate) fn run_gguf_pipeline(
                     (q, QuantType::MQ5G256, 256u32, "MQ5G256")
                 }
                 GgufFormat::Mq6V2 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mq6g256v2(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MQ6G256V2, 256u32, "MQ6G256V2")
                 }
                 GgufFormat::Mq5V2 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mq5g256v2(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MQ5G256V2, 256u32, "MQ5G256V2")
                 }
                 GgufFormat::Mq3V2 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mq3g256v2(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MQ3G256V2, 256u32, "MQ3G256V2")
                 }
                 GgufFormat::Mq2V2 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mq2g256v2(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MQ2G256V2, 256u32, "MQ2G256V2")
                 }
@@ -732,42 +738,42 @@ pub(crate) fn run_gguf_pipeline(
                     (q, QuantType::MQ4G256Lloyd, 256u32, "MQ4G256Lloyd")
                 }
                 GgufFormat::Hfp4 => {
-                    let m = info.shape[0] as usize;
+                    let m = info.shape[1] as usize;
                     let q = quantize_hfp4g32_2d(&f32_data, m, k_dim);
                     (q, QuantType::HFP4G32, 32u32, "HFP4G32")
                 }
                 GgufFormat::Mfp4 => {
-                    let m = info.shape[0] as usize;
+                    let m = info.shape[1] as usize;
                     let q = quantize_mfp4g32_2d(&f32_data, m, k_dim, &signs1, &signs2);
                     (q, QuantType::MFP4G32, 32u32, "MFP4G32")
                 }
                 GgufFormat::Mfp4Lloyd => {
-                    let m = info.shape[0] as usize;
+                    let m = info.shape[1] as usize;
                     let q = quantize_mfp4g32_lloyd_2d(&f32_data, m, k_dim, &signs1, &signs2);
                     (q, QuantType::MFP4G32Lloyd, 32u32, "MFP4G32Lloyd")
                 }
                 GgufFormat::Mfp4P => {
-                    let m = info.shape[0] as usize;
+                    let m = info.shape[1] as usize;
                     let q = quantize_mfp4g32_p_2d(&f32_data, m, k_dim, &signs1, &signs2);
                     (q, QuantType::MFP4G32P, 32u32, "MFP4G32P")
                 }
                 GgufFormat::Mfp4E8 => {
-                    let m = info.shape[0] as usize;
+                    let m = info.shape[1] as usize;
                     let q = quantize_mfp4g32_e8_2d(&f32_data, m, k_dim, &signs1, &signs2);
                     (q, QuantType::MFP4G32E8, 32u32, "MFP4G32E8")
                 }
                 GgufFormat::Mfp4E8Soa => {
-                    let m = info.shape[0] as usize;
+                    let m = info.shape[1] as usize;
                     let q = quantize_mfp4g32_e8_soa_2d(&f32_data, m, k_dim, &signs1, &signs2);
                     (q, QuantType::MFP4G32E8SOA, 32u32, "MFP4G32E8SOA")
                 }
                 GgufFormat::Mfp3E8 => {
-                    let m = info.shape[0] as usize;
+                    let m = info.shape[1] as usize;
                     let q = quantize_mfp3g32_e8_2d(&f32_data, m, k_dim, &signs1, &signs2);
                     (q, QuantType::MFP3G32E8, 32u32, "MFP3G32E8")
                 }
                 GgufFormat::Mfp2E8 => {
-                    let m = info.shape[0] as usize;
+                    let m = info.shape[1] as usize;
                     let q = quantize_mfp2g32_e8_2d(&f32_data, m, k_dim, &signs1, &signs2);
                     (q, QuantType::MFP2G32E8, 32u32, "MFP2G32E8")
                 }
@@ -800,21 +806,21 @@ pub(crate) fn run_gguf_pipeline(
                     (q, QuantType::MQ4G256, 256u32, "MQ4G256")
                 }
                 GgufFormat::Mq4V2 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mq4g256v2(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MQ4G256V2, 256u32, "MQ4G256V2")
                 }
                 GgufFormat::Mq4V2Lloyd => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let r = quantize_mq4g256v2_lloyd(&f32_data, m, k, &signs1, &signs2);
                     lloyd_levels = Some(r.levels);
                     (r.data, QuantType::MQ4G256V2L, 256u32, "MQ4G256V2L")
                 }
                 GgufFormat::Mq4C => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mq4cg256(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MQ4CG256, 256u32, "MQ4CG256")
                 }
@@ -827,26 +833,26 @@ pub(crate) fn run_gguf_pipeline(
                     (q, QuantType::MQ6G256, 256u32, "MQ6G256")
                 }
                 GgufFormat::Mq6V2 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mq6g256v2(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MQ6G256V2, 256u32, "MQ6G256V2")
                 }
                 GgufFormat::Mq5V2 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mq5g256v2(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MQ5G256V2, 256u32, "MQ5G256V2")
                 }
                 GgufFormat::Mq3V2 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mq3g256v2(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MQ3G256V2, 256u32, "MQ3G256V2")
                 }
                 GgufFormat::Mq2V2 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mq2g256v2(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MQ2G256V2, 256u32, "MQ2G256V2")
                 }
@@ -875,50 +881,50 @@ pub(crate) fn run_gguf_pipeline(
                     (q, QuantType::MQ4G256Lloyd, 256u32, "MQ4G256Lloyd")
                 }
                 GgufFormat::Hfp4 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_hfp4g32_2d(&f32_data, m, k);
                     (q, QuantType::HFP4G32, 32u32, "HFP4G32")
                 }
                 GgufFormat::Mfp4 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mfp4g32_2d(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MFP4G32, 32u32, "MFP4G32")
                 }
                 GgufFormat::Mfp4Lloyd => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mfp4g32_lloyd_2d(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MFP4G32Lloyd, 32u32, "MFP4G32Lloyd")
                 }
                 GgufFormat::Mfp4P => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mfp4g32_p_2d(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MFP4G32P, 32u32, "MFP4G32P")
                 }
                 GgufFormat::Mfp4E8 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mfp4g32_e8_2d(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MFP4G32E8, 32u32, "MFP4G32E8")
                 }
                 GgufFormat::Mfp4E8Soa => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mfp4g32_e8_soa_2d(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MFP4G32E8SOA, 32u32, "MFP4G32E8SOA")
                 }
                 GgufFormat::Mfp3E8 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mfp3g32_e8_2d(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MFP3G32E8, 32u32, "MFP3G32E8")
                 }
                 GgufFormat::Mfp2E8 => {
-                    let m = info.shape[0] as usize;
-                    let k = info.shape[1] as usize;
+                    let m = info.shape[1] as usize;
+                    let k = info.shape[0] as usize;
                     let q = quantize_mfp2g32_e8_2d(&f32_data, m, k, &signs1, &signs2);
                     (q, QuantType::MFP2G32E8, 32u32, "MFP2G32E8")
                 }
@@ -938,8 +944,8 @@ pub(crate) fn run_gguf_pipeline(
             // This branch fires for the rare ragged dim; ignores --format
             // (no G128 variant of mq4/mq6 exists).
             let f32_data = gguf_input::tensor_to_f32(info, raw);
-            let m = info.shape[0] as usize;
-            let k = info.shape[1] as usize;
+            let m = info.shape[1] as usize;
+            let k = info.shape[0] as usize;
             let q = quantize_hfq4g128_2d(&f32_data, m, k);
             quant_params += n_elements as u64;
             (q, QuantType::HFQ4G128, 128u32, "HFQ4G128")
