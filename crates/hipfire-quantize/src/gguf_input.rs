@@ -33,6 +33,7 @@ pub enum GgmlType {
     Q6K = 14,
     Q8K = 15,
     BF16 = 30,
+    Iq4Nl = 20,
     Q1_0 = 41,
     Q2_0 = 42,
 }
@@ -55,6 +56,7 @@ impl GgmlType {
             14 => Some(Self::Q6K),
             15 => Some(Self::Q8K),
             30 => Some(Self::BF16),
+            20 => Some(Self::Iq4Nl),
             41 => Some(Self::Q1_0),
             42 => Some(Self::Q2_0),
             _ => None,
@@ -64,7 +66,7 @@ impl GgmlType {
     pub fn block_size(self) -> usize {
         match self {
             Self::F32 | Self::F16 | Self::BF16 => 1,
-            Self::Q4_0 | Self::Q4_1 | Self::Q5_0 | Self::Q5_1 | Self::Q8_0 | Self::Q8_1 => 32,
+            Self::Q4_0 | Self::Q4_1 | Self::Q5_0 | Self::Q5_1 | Self::Q8_0 | Self::Q8_1 | Self::Iq4Nl => 32,
             Self::Q2K | Self::Q3K | Self::Q4K | Self::Q5K | Self::Q6K | Self::Q8K => 256,
             Self::Q1_0 | Self::Q2_0 => 128,
         }
@@ -86,6 +88,7 @@ impl GgmlType {
             Self::Q5K => 176,
             Self::Q6K => 210,
             Self::Q8K => 290,
+            Self::Iq4Nl => 18,
             Self::Q1_0 => 18,
             Self::Q2_0 => 34,
         }
