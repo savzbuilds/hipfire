@@ -149,8 +149,11 @@ pub struct Gpus {
     /// device `r` holding one OTHER rank's partial during
     /// [`Gpus::all_reduce_sum_f32_peer`]. Lazily allocated / grown to the largest
     /// `count` seen. Explicitly reclaimed via [`Gpus::free_peer_reduce_scratch`].
-    peer_ar_tmp: Vec<Vec<DeviceBuffer>>,
-    peer_ar_tmp_bytes: usize,
+    pub(crate) peer_ar_tmp: Vec<Vec<DeviceBuffer>>,
+    pub(crate) peer_ar_tmp_bytes: usize,
+    /// Lazy gfx12-comm SPSC session (HIPFIRE_TP_BACKEND=gfx12-spsc).
+    #[allow(dead_code)] // read only under the gfx12-comm feature
+    pub(crate) gfx12_tp_session: Option<crate::gfx12_tp::Gfx12Session>,
     /// 16-bit TP exchange pack buffers (`HIPFIRE_TP_EXCHANGE`): one device
     /// buffer per rank holding two slots of `tp_exch16_slot_bytes` each. A
     /// rank packs its f32 partial into its own buffer; peers read it. Lazily
@@ -485,6 +488,7 @@ impl Gpus {
             givens_sin_per_dev: Vec::new(),
             peer_ar_tmp: Vec::new(),
             peer_ar_tmp_bytes: 0,
+            gfx12_tp_session: None,
             tp_exch16: Vec::new(),
             tp_exch16_slot_bytes: 0,
             host_ar_tmp: Vec::new(),
@@ -549,6 +553,7 @@ impl Gpus {
             givens_sin_per_dev: Vec::new(),
             peer_ar_tmp: Vec::new(),
             peer_ar_tmp_bytes: 0,
+            gfx12_tp_session: None,
             tp_exch16: Vec::new(),
             tp_exch16_slot_bytes: 0,
             host_ar_tmp: Vec::new(),
@@ -606,6 +611,7 @@ impl Gpus {
             givens_sin_per_dev: Vec::new(),
             peer_ar_tmp: Vec::new(),
             peer_ar_tmp_bytes: 0,
+            gfx12_tp_session: None,
             tp_exch16: Vec::new(),
             tp_exch16_slot_bytes: 0,
             host_ar_tmp: Vec::new(),
@@ -1887,6 +1893,7 @@ impl Gpus {
             givens_sin_per_dev: Vec::new(),
             peer_ar_tmp: Vec::new(),
             peer_ar_tmp_bytes: 0,
+            gfx12_tp_session: None,
             tp_exch16: Vec::new(),
             tp_exch16_slot_bytes: 0,
             host_ar_tmp: Vec::new(),
@@ -2227,7 +2234,7 @@ impl Gpus {
     /// device. Lazily allocates; grows (freeing the old set) if `bytes` exceeds
     /// the current size. No-op for `n <= 1`. Fails while a unique peer lease
     /// is active or quarantined — the leased path owns the scratch exclusively.
-    fn ensure_peer_ar_tmp(&mut self, bytes: usize) -> HipResult<()> {
+    pub(crate) fn ensure_peer_ar_tmp(&mut self, bytes: usize) -> HipResult<()> {
         if self.active_peer_lease.is_some()
             || self.peer_lease_quarantined
             || !self.peer_lease_buffers.is_empty()
@@ -2537,6 +2544,20 @@ impl Gpus {
         }
         if n == 1 {
             return Ok(());
+        }
+        // gfx12-spsc backend (opt-in, feature gfx12-comm): atomic-free
+        // SPSC exchange into the same peer scratch (see gfx12_tp). Any
+        // failure (arch not admitted, session/code object unavailable,
+        // feature compiled out) falls through to the peer path below.
+        if crate::gfx12_tp::gfx12_spsc_selected() {
+            match self.all_reduce_sum_f32_gfx12(buffers, count) {
+                Ok(()) => return Ok(()),
+                Err(e) => {
+                    eprintln!(
+                        "hipfire gfx12-spsc TP backend unavailable ({e}); falling back to peer all-reduce"
+                    );
+                }
+            }
         }
         let bytes = count * 4;
         self.ensure_peer_ar_tmp(bytes)?;

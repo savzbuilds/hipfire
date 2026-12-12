@@ -1198,6 +1198,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "gfx12-comm"
+version = "0.1.0"
+source = "git+https://github.com/savzbuilds/savz-amd-gfx1200-rust?rev=0950aea3826fc6ea7a36901d67b9189b8bb8ed48#0950aea3826fc6ea7a36901d67b9189b8bb8ed48"
+dependencies = [
+ "gfx12-core",
+ "gfx12-hip",
+]
+
+[[package]]
+name = "gfx12-core"
+version = "0.1.0"
+source = "git+https://github.com/savzbuilds/savz-amd-gfx1200-rust?rev=0950aea3826fc6ea7a36901d67b9189b8bb8ed48#0950aea3826fc6ea7a36901d67b9189b8bb8ed48"
+
+[[package]]
+name = "gfx12-hip"
+version = "0.1.0"
+source = "git+https://github.com/savzbuilds/savz-amd-gfx1200-rust?rev=0950aea3826fc6ea7a36901d67b9189b8bb8ed48#0950aea3826fc6ea7a36901d67b9189b8bb8ed48"
+
+[[package]]
 name = "glob"
 version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1854,6 +1873,8 @@ name = "hipfire-runtime"
 version = "0.4.8"
 dependencies = [
  "byteorder",
+ "gfx12-comm",
+ "gfx12-hip",
  "half",
  "hip-bridge",
  "hipfire-arch-cohere2moe",
