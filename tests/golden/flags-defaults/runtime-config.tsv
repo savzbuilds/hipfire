@@ -33,6 +33,7 @@ runtime_config	*	prompt_cache_unbounded=false
 runtime_config	*	prompt_heat_json=false
 runtime_config	*	prompt_heat_limit=64
 runtime_config	*	prompt_token_heat=false
+runtime_config	*	tp_backend=None
 runtime_config	*	tp_use_rccl=None
 runtime_config	*	uniform_vram_tolerance_gb=None
 runtime_config	*	yarn_factor=None
