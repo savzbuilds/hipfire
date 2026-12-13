@@ -2613,6 +2613,20 @@ impl Gpus {
         buffers: &[&DeviceBuffer],
         count: usize,
     ) -> HipResult<()> {
+        if crate::gfx12_tp::gfx12_spsc_selected() && self.devices.len() == 2 {
+            match self.all_reduce_sum_f32_gfx12(buffers, count) {
+                Ok(()) => return Ok(()),
+                Err(e) => {
+                    static WARN: std::sync::Once = std::sync::Once::new();
+                    WARN.call_once(|| {
+                        eprintln!(
+                            "gfx12-spsc unavailable in all_reduce_sum_f32_peer_rooted ({e}); \
+                             falling back to canonical rooted-peer"
+                        );
+                    });
+                }
+            }
+        }
         self.reduce_sum_f32_peer_rooted_impl(buffers, None, count, "all_reduce_sum_f32_peer_rooted")
     }
 
@@ -2628,6 +2642,20 @@ impl Gpus {
         residuals: &[&DeviceBuffer],
         count: usize,
     ) -> HipResult<()> {
+        if crate::gfx12_tp::gfx12_spsc_selected() && self.devices.len() == 2 {
+            match self.all_reduce_sum_f32_add_gfx12(partials, residuals, count) {
+                Ok(()) => return Ok(()),
+                Err(e) => {
+                    static WARN: std::sync::Once = std::sync::Once::new();
+                    WARN.call_once(|| {
+                        eprintln!(
+                            "gfx12-spsc unavailable in all_reduce_sum_f32_peer_rooted_add ({e}); \
+                             falling back to canonical rooted-peer-add"
+                        );
+                    });
+                }
+            }
+        }
         self.reduce_sum_f32_peer_rooted_impl(
             partials,
             Some(residuals),
@@ -3026,6 +3054,20 @@ impl Gpus {
         if let Some(fmt) = self.tp_exchange16_for(rows, count) {
             return self.all_reduce_peer_add16(fmt, partials, residuals, count, partial_slot);
         }
+        if crate::gfx12_tp::gfx12_spsc_selected() && self.devices.len() == 2 {
+            match self.all_reduce_sum_f32_add_gfx12(partials, residuals, count) {
+                Ok(()) => return Ok(()),
+                Err(e) => {
+                    static WARN: std::sync::Once = std::sync::Once::new();
+                    WARN.call_once(|| {
+                        eprintln!(
+                            "gfx12-spsc unavailable in all_reduce_sum_f32_peer_add_routed ({e}); \
+                             falling back to peer-add route"
+                        );
+                    });
+                }
+            }
+        }
         if self.devices.len() != 2 || !self.peer_access_enabled {
             return self.all_reduce_sum_f32_peer_rooted_add(partials, residuals, count);
         }
@@ -3363,6 +3405,11 @@ impl Gpus {
         self.validate_peer_reduce_scratch_lease(lease, buffers, count)?;
         if n == 1 {
             return Ok(());
+        }
+        if crate::gfx12_tp::gfx12_spsc_selected() && n == 2 {
+            if self.all_reduce_sum_f32_gfx12(buffers, count).is_ok() {
+                return Ok(());
+            }
         }
         let bytes = count
             .checked_mul(4)

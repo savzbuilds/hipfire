@@ -124,9 +124,9 @@ md5 = "0.7"
 # delegates the block-quantized formats to `hipfire_cpu::quant`, so there is one
 # decoder rather than a transcription. `hipfire-cpu` is a leaf (rayon only).
 hipfire-cpu = { path = "../hipfire-cpu" }
-# External gfx12 crates (MIT) from savz-amd-gfx1200-rust, pinned by rev.
-gfx12-comm = { git = "https://github.com/savzbuilds/savz-amd-gfx1200-rust", rev = "b57a2489ec9aac8bfb3e78e983216d70ffdc912f", package = "gfx12-comm", optional = true }
-gfx12-hip = { git = "https://github.com/savzbuilds/savz-amd-gfx1200-rust", rev = "b57a2489ec9aac8bfb3e78e983216d70ffdc912f", package = "gfx12-hip", optional = true }
+# External gfx12 crates (MIT) from savz-amd-gfx1200-rust, pinned by rev (F32/BF16/mode2 SPSC).
+gfx12-comm = { git = "https://github.com/savzbuilds/savz-amd-gfx1200-rust", rev = "808c47adbdd4c7f4e47cb6701531efe923eeab00", package = "gfx12-comm", optional = true }
+gfx12-hip = { git = "https://github.com/savzbuilds/savz-amd-gfx1200-rust", rev = "808c47adbdd4c7f4e47cb6701531efe923eeab00", package = "gfx12-hip", optional = true }
 
 # Examples in this crate (bench_qwen35_mq4, dflash_spec_demo, etc.)
 # consume the arch crates. These are dev-dependencies — cargo refuses

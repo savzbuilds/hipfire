@@ -110,6 +110,20 @@ fn all_reduce_sum_f32_decode(
             .map_err(hip_err);
     }
     let mode = DecodeArMode::from_flag(gpus.devices[0].flags.ep_peer_allreduce_decode);
+    if crate::gfx12_tp::gfx12_spsc_selected()
+        && gpus.devices.len() == 2
+        && mode != DecodeArMode::Rccl
+    {
+        if gpus.all_reduce_sum_f32_gfx12(refs, count).is_ok() {
+            static LOGGED_SPSC: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+            LOGGED_SPSC.get_or_init(|| {
+                eprintln!(
+                    "EP decode all-reduce: gfx12-spsc (atomic-free GTT SPSC; HIPFIRE_TP_BACKEND=gfx12-spsc)"
+                );
+            });
+            return Ok(());
+        }
+    }
     let use_rooted = mode == DecodeArMode::Canonical && gpus.peer_access_enabled;
     // Selection log line: names the active path (once per process).
     static LOGGED: std::sync::OnceLock<()> = std::sync::OnceLock::new();

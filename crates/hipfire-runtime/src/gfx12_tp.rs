@@ -106,24 +106,80 @@ impl Gpus {
         }
     }
 
+    /// Dispatch TP=2 fused residual+all-reduce sum (`residuals[r] += partials[0] + partials[1]`)
+    /// using gfx12-comm SPSC mailboxes over pinned GTT.
+    pub fn all_reduce_sum_f32_add_gfx12(
+        &mut self,
+        partials: &[&DeviceBuffer],
+        residuals: &[&DeviceBuffer],
+        count: usize,
+    ) -> HipResult<()> {
+        #[cfg(not(feature = "gfx12-comm"))]
+        {
+            let _ = (partials, residuals, count);
+            Err(HipError::new(
+                0,
+                "gfx12-spsc TP backend selected but hipfire-runtime was built \
+                 without the gfx12-comm cargo feature",
+            ))
+        }
+        #[cfg(feature = "gfx12-comm")]
+        {
+            self.all_reduce_sum_f32_add_gfx12_impl(partials, residuals, count)
+        }
+    }
+
+    #[cfg(feature = "gfx12-comm")]
+    fn resolve_gfx12_spsc_co() -> HipResult<std::path::PathBuf> {
+        use std::path::PathBuf;
+        const EMBEDDED_SPSC_HSACO: &[u8] =
+            include_bytes!("../../../kernels/spsc_mailbox_gfx1200.hsaco");
+
+        if let Ok(env_path) = std::env::var("HIPFIRE_GFX12_SPSC_CO") {
+            let trimmed = env_path.trim();
+            if !trimmed.is_empty() {
+                let p = PathBuf::from(trimmed);
+                if p.exists() {
+                    return Ok(p);
+                }
+                return Err(HipError::new(
+                    0,
+                    &format!("gfx12-spsc: HIPFIRE_GFX12_SPSC_CO={trimmed} not found"),
+                ));
+            }
+        }
+        for candidate in [
+            "artifacts/gfx1200/spsc_mailbox.hsaco",
+            "/opt/hipfire/spsc_mailbox.hsaco",
+        ] {
+            let p = PathBuf::from(candidate);
+            if p.exists() {
+                return Ok(p);
+            }
+        }
+        let target = std::env::temp_dir().join("hipfire-spsc_mailbox-v2.hsaco");
+        let needs_write = std::fs::metadata(&target)
+            .map(|m| m.len() != EMBEDDED_SPSC_HSACO.len() as u64)
+            .unwrap_or(true);
+        if needs_write {
+            let tmp = std::env::temp_dir()
+                .join(format!("hipfire-spsc_mailbox-v2.{}.tmp", std::process::id()));
+            std::fs::write(&tmp, EMBEDDED_SPSC_HSACO).map_err(|e| {
+                HipError::new(0, &format!("gfx12-spsc: failed to stage embedded hsaco: {e}"))
+            })?;
+            std::fs::rename(&tmp, &target).map_err(|e| {
+                HipError::new(0, &format!("gfx12-spsc: failed to rename staged hsaco: {e}"))
+            })?;
+        }
+        Ok(target)
+    }
+
     #[cfg(feature = "gfx12-comm")]
     fn make_gfx12_session(max_payload: usize) -> HipResult<Gfx12Session> {
-        use std::path::Path;
-        let co = std::env::var("HIPFIRE_GFX12_SPSC_CO")
-            .unwrap_or_else(|_| "artifacts/gfx1200/spsc_mailbox.hsaco".to_string());
-        if !Path::new(&co).exists() {
-            return Err(HipError::new(
-                0,
-                &format!(
-                    "gfx12-spsc: SPSC code object {co} not found — build it with \
-                     scripts/build-hsaco.sh in the savz-amd-gfx1200-rust repo or \
-                     set HIPFIRE_GFX12_SPSC_CO"
-                ),
-            ));
-        }
+        let co = Self::resolve_gfx12_spsc_co()?;
         let rt = gfx12_hip::HipRuntime::load()
             .map_err(|e| HipError::new(0, &format!("gfx12-spsc: HIP load failed: {e}")))?;
-        let transport = gfx12_comm::PinnedGttSpscTransport::new(rt, Path::new(&co), max_payload)
+        let transport = gfx12_comm::PinnedGttSpscTransport::new(rt, &co, max_payload)
             .map_err(|e| HipError::new(0, &format!("gfx12-spsc: session init failed: {e}")))?;
         Ok(Gfx12Session {
             max_payload,
@@ -132,27 +188,23 @@ impl Gpus {
     }
 
     #[cfg(feature = "gfx12-comm")]
-    fn all_reduce_sum_f32_gfx12_impl(
+    fn ensure_gfx12_session_and_streams(
         &mut self,
-        buffers: &[&DeviceBuffer],
+        fn_name: &str,
+        len_ok: bool,
         count: usize,
-    ) -> HipResult<()> {
-        use gfx12_comm::CollectiveTransport as _;
-
+    ) -> HipResult<([i32; 2], [*mut std::ffi::c_void; 2])> {
         let n = self.devices.len();
-        if buffers.len() != n {
+        if !len_ok {
             return Err(HipError::new(
                 0,
-                &format!(
-                    "all_reduce_sum_f32_gfx12: buffers.len()={} != n_devices={n}",
-                    buffers.len()
-                ),
+                &format!("{fn_name}: buffer count mismatch for n_devices={n}"),
             ));
         }
         if n != 2 {
             return Err(HipError::new(
                 0,
-                &format!("all_reduce_sum_f32_gfx12: TP=2 only (n_devices={n})"),
+                &format!("{fn_name}: TP=2 only (n_devices={n})"),
             ));
         }
         let admitted = pair_admitted_gfx12(
@@ -168,7 +220,7 @@ impl Gpus {
         if !admitted {
             return Err(HipError::new(
                 0,
-                "all_reduce_sum_f32_gfx12: homogeneous gfx1200/gfx1201 pair required",
+                &format!("{fn_name}: homogeneous gfx1200/gfx1201 pair required"),
             ));
         }
         let device_ids = [self.devices[0].device_id, self.devices[1].device_id];
@@ -178,7 +230,7 @@ impl Gpus {
                 HipError::new(
                     0,
                     &format!(
-                        "all_reduce_sum_f32_gfx12: device {r} has no active_stream — \
+                        "{fn_name}: device {r} has no active_stream — \
                          set gpus.devices[r].active_stream before calling."
                     ),
                 )
@@ -187,9 +239,7 @@ impl Gpus {
         }
         let bytes = count
             .checked_mul(4)
-            .ok_or_else(|| HipError::new(0, "all_reduce_sum_f32_gfx12: count overflow"))?;
-        self.ensure_peer_ar_tmp(bytes)?;
-
+            .ok_or_else(|| HipError::new(0, &format!("{fn_name}: count overflow")))?;
         let need_session = self
             .gfx12_tp_session
             .as_ref()
@@ -197,52 +247,86 @@ impl Gpus {
         if need_session {
             self.gfx12_tp_session = Some(Self::make_gfx12_session(bytes)?);
         }
+        Ok((device_ids, stream_ptrs))
+    }
 
-        // Phase 1: SPSC-exchange each rank's partial into the peer's
-        // local scratch (same slot layout as all_reduce_sum_f32_peer).
-        {
-            let session = self
-                .gfx12_tp_session
-                .as_mut()
-                .expect("session ensured above");
-            let transport = session.transport.as_ref().ok_or_else(|| {
-                HipError::new(0, "all_reduce_sum_f32_gfx12: session missing transport")
-            })?;
-            let send0 = wrap_vram(buffers[0], device_ids[0]);
-            let send1 = wrap_vram(buffers[1], device_ids[1]);
-            let mut recv0 = wrap_vram(&self.peer_ar_tmp[0][0], device_ids[0]);
-            let mut recv1 = wrap_vram(&self.peer_ar_tmp[1][0], device_ids[1]);
-            // SAFETY: stream_ptrs are live hipfire active streams,
-            // borrowed for the duration of the exchange enqueue.
-            let st0 = unsafe { gfx12_hip::HipStream::from_raw(stream_ptrs[0]) };
-            let st1 = unsafe { gfx12_hip::HipStream::from_raw(stream_ptrs[1]) };
-            transport
-                .exchange_experts(
-                    [&send0, &send1],
-                    [&mut recv0, &mut recv1],
-                    [bytes, bytes],
-                    [&st0, &st1],
-                )
-                .map_err(|e| HipError::new(0, &format!("gfx12-spsc exchange: {e}")))?;
-        }
+    #[cfg(feature = "gfx12-comm")]
+    fn all_reduce_sum_f32_gfx12_impl(
+        &mut self,
+        buffers: &[&DeviceBuffer],
+        count: usize,
+    ) -> HipResult<()> {
+        use gfx12_comm::CollectiveTransport as _;
 
-        // Phase 2: identical local adds to all_reduce_sum_f32_peer
-        // (stream-ordered behind the exchange kernels per device).
-        for r in 0..2 {
-            let dst = GpuTensor {
-                buf: unsafe { buffers[r].alias() },
-                shape: vec![count],
-                dtype: DType::F32,
-            };
-            let src = GpuTensor {
-                buf: unsafe { self.peer_ar_tmp[r][0].alias() },
-                shape: vec![count],
-                dtype: DType::F32,
-            };
-            self.devices[r].bind_thread()?;
-            self.devices[r].add_inplace_f32(&dst, &src)?;
-        }
-        Ok(())
+        let (device_ids, stream_ptrs) = self.ensure_gfx12_session_and_streams(
+            "all_reduce_sum_f32_gfx12",
+            buffers.len() == self.devices.len(),
+            count,
+        )?;
+        let session = self
+            .gfx12_tp_session
+            .as_mut()
+            .expect("session ensured above");
+        let transport = session.transport.as_ref().ok_or_else(|| {
+            HipError::new(0, "all_reduce_sum_f32_gfx12: session missing transport")
+        })?;
+        let mut buf0 = wrap_vram(buffers[0], device_ids[0]);
+        let mut buf1 = wrap_vram(buffers[1], device_ids[1]);
+        // SAFETY: stream_ptrs are live hipfire active streams,
+        // borrowed for the duration of the collective enqueue.
+        let st0 = unsafe { gfx12_hip::HipStream::from_raw(stream_ptrs[0]) };
+        let st1 = unsafe { gfx12_hip::HipStream::from_raw(stream_ptrs[1]) };
+        transport
+            .all_reduce_pair(
+                &mut buf0,
+                &mut buf1,
+                count,
+                gfx12_comm::CommDType::F32,
+                [&st0, &st1],
+            )
+            .map_err(|e| HipError::new(0, &format!("gfx12-spsc all_reduce_pair: {e}")))
+    }
+
+    #[cfg(feature = "gfx12-comm")]
+    fn all_reduce_sum_f32_add_gfx12_impl(
+        &mut self,
+        partials: &[&DeviceBuffer],
+        residuals: &[&DeviceBuffer],
+        count: usize,
+    ) -> HipResult<()> {
+        let (device_ids, stream_ptrs) = self.ensure_gfx12_session_and_streams(
+            "all_reduce_sum_f32_add_gfx12",
+            partials.len() == self.devices.len() && residuals.len() == self.devices.len(),
+            count,
+        )?;
+        let session = self
+            .gfx12_tp_session
+            .as_mut()
+            .expect("session ensured above");
+        let transport = session.transport.as_ref().ok_or_else(|| {
+            HipError::new(0, "all_reduce_sum_f32_add_gfx12: session missing transport")
+        })?;
+        let part0 = wrap_vram(partials[0], device_ids[0]);
+        let part1 = wrap_vram(partials[1], device_ids[1]);
+        let mut out0 = wrap_vram(residuals[0], device_ids[0]);
+        let mut out1 = wrap_vram(residuals[1], device_ids[1]);
+        // SAFETY: stream_ptrs are live hipfire active streams,
+        // borrowed for the duration of the collective enqueue.
+        let st0 = unsafe { gfx12_hip::HipStream::from_raw(stream_ptrs[0]) };
+        let st1 = unsafe { gfx12_hip::HipStream::from_raw(stream_ptrs[1]) };
+        transport
+            .all_reduce_add_from_partials(
+                &part0,
+                &part1,
+                &mut out0,
+                &mut out1,
+                count,
+                gfx12_comm::CommDType::F32,
+                [&st0, &st1],
+            )
+            .map_err(|e| {
+                HipError::new(0, &format!("gfx12-spsc all_reduce_add_from_partials: {e}"))
+            })
     }
 }
 

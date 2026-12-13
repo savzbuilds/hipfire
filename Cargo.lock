@@ -1233,7 +1233,7 @@ dependencies = [
 [[package]]
 name = "gfx12-comm"
 version = "0.1.0"
-source = "git+https://github.com/savzbuilds/savz-amd-gfx1200-rust?rev=b57a2489ec9aac8bfb3e78e983216d70ffdc912f#b57a2489ec9aac8bfb3e78e983216d70ffdc912f"
+source = "git+https://github.com/savzbuilds/savz-amd-gfx1200-rust?rev=808c47adbdd4c7f4e47cb6701531efe923eeab00#808c47adbdd4c7f4e47cb6701531efe923eeab00"
 dependencies = [
  "gfx12-core",
  "gfx12-hip",
@@ -1242,12 +1242,12 @@ dependencies = [
 [[package]]
 name = "gfx12-core"
 version = "0.1.0"
-source = "git+https://github.com/savzbuilds/savz-amd-gfx1200-rust?rev=b57a2489ec9aac8bfb3e78e983216d70ffdc912f#b57a2489ec9aac8bfb3e78e983216d70ffdc912f"
+source = "git+https://github.com/savzbuilds/savz-amd-gfx1200-rust?rev=808c47adbdd4c7f4e47cb6701531efe923eeab00#808c47adbdd4c7f4e47cb6701531efe923eeab00"
 
 [[package]]
 name = "gfx12-hip"
 version = "0.1.0"
-source = "git+https://github.com/savzbuilds/savz-amd-gfx1200-rust?rev=b57a2489ec9aac8bfb3e78e983216d70ffdc912f#b57a2489ec9aac8bfb3e78e983216d70ffdc912f"
+source = "git+https://github.com/savzbuilds/savz-amd-gfx1200-rust?rev=808c47adbdd4c7f4e47cb6701531efe923eeab00#808c47adbdd4c7f4e47cb6701531efe923eeab00"
 
 [[package]]
 name = "glob"
