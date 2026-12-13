@@ -10961,6 +10961,11 @@ pub const ARGMAX_REGRID_PM_GFX1201: &[u8] =
 /// tile from the one peer's `y_down_grouped` onto the local buffer.
 pub const EP_TILE_PULL_PM_GFX1201: &[u8] =
     include_bytes!("../../../kernels/ep_gather_grouped_rows_by_tile_owner_pm_gfx1201.hxaco");
+/// gfx1200 build of [`EP_TILE_PULL_PM_GFX1201`] (`peacemaker-isa emit
+/// --kernel ep_gather_grouped_rows_by_tile_owner_pm --arch gfx1200`, fork
+/// addition; EP2 variant only).
+pub const EP_TILE_PULL_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/ep_gather_grouped_rows_by_tile_owner_pm_gfx1200.hxaco");
 
 /// gfx1100 build of [`EP_TILE_PULL_PM_GFX1201`] (`--arch gfx1100`).
 pub const EP_TILE_PULL_PM_GFX1100: &[u8] =

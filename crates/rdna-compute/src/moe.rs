@@ -5163,6 +5163,8 @@ pub const EP_TILE_MASK_PM_GFX1100_SYMBOL: &str = "ep_tile_mask_pm_gfx1100";
 /// ep_gather_grouped_rows_by_tile_owner_pm --arch gfx1201|gfx1100`; one peer base, 48-byte
 /// kernarg).
 pub const EP_TILE_PULL_PM_GFX1201_SYMBOL: &str = "ep_gather_grouped_rows_by_tile_owner_pm_gfx1201";
+/// gfx1200 tile-pull module key/symbol (fork addition).
+pub const EP_TILE_PULL_PM_GFX1200_SYMBOL: &str = "ep_gather_grouped_rows_by_tile_owner_pm_gfx1200";
 pub const EP_TILE_PULL_PM_GFX1100_SYMBOL: &str = "ep_gather_grouped_rows_by_tile_owner_pm_gfx1100";
 /// Module key / device symbol of the rank-generic specialization of
 /// [`Gpu::ep_gather_grouped_rows_by_tile_owner`] (`peacemaker-isa emit --kernel
@@ -5178,7 +5180,7 @@ pub const EP_TILE_PULL_MAX_RANKS: usize = 8;
 /// The tile mask/pull builder kernels exist for exactly gfx1100 and gfx1201. The balanced
 /// owner assignment stays gfx1201-only ([`qwen4_ep_owner_assign_pm_arch`]).
 pub fn ep_tile_pm_arch(arch: &str) -> bool {
-    matches!(arch, "gfx1100" | "gfx1201")
+    matches!(arch, "gfx1100" | "gfx1201" | "gfx1200")
 }
 
 /// Embedded image and device symbol (also the module key) of the tile mask for `arch`.
@@ -5203,6 +5205,10 @@ fn ep_tile_pull_kernel(arch: &str, ranks: usize) -> Option<(&'static [u8], &'sta
         ("gfx1201", true) => Some((
             kernels::EP_TILE_PULL_PM_GFX1201,
             EP_TILE_PULL_PM_GFX1201_SYMBOL,
+        )),
+        ("gfx1200", true) => Some((
+            kernels::EP_TILE_PULL_PM_GFX1200,
+            EP_TILE_PULL_PM_GFX1200_SYMBOL,
         )),
         ("gfx1100", true) => Some((
             kernels::EP_TILE_PULL_PM_GFX1100,

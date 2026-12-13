@@ -67,7 +67,7 @@ use crate::{
     reg::{Kind, Live},
     Arch, Builder, Emitted, KernargLayout, KernelSpec, RegPlan,
 };
-use peacemaker_author::{End, Gfx1100, Gfx1201, Scc, Target, WgUniform, Workgroup};
+use peacemaker_author::{End, Gfx1100, Gfx1200, Gfx1201, Scc, Target, WgUniform, Workgroup};
 
 type R = Result<(), String>;
 
@@ -243,7 +243,7 @@ fn plan(arch: Arch) -> Result<RegPlan, String> {
 
 /// The builder-emitted kernel (gfx1100 and gfx1201; every other target is refused).
 pub fn emit(variant: Variant, arch: Arch) -> Result<Emitted, String> {
-    if !matches!(arch, Arch::Gfx1100 | Arch::Gfx1201) {
+    if !matches!(arch, Arch::Gfx1100 | Arch::Gfx1201 | Arch::Gfx1200) {
         return Err(format!(
             "{}: built for gfx1100 and gfx1201 only, not {}",
             variant.kernel_id(),
@@ -268,6 +268,11 @@ pub fn emit(variant: Variant, arch: Arch) -> Result<Emitted, String> {
     match arch {
         Arch::Gfx1100 => kernel(
             &mut Workgroup::<Gfx1100, Builder>::new(&mut b)?,
+            variant,
+            arch,
+        )?,
+        Arch::Gfx1200 => kernel(
+            &mut Workgroup::<Gfx1200, Builder>::new(&mut b)?,
             variant,
             arch,
         )?,

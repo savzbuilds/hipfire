@@ -24690,17 +24690,17 @@ mod ep_rank_generic_tests {
     }
 
     #[test]
-    fn owner_routed_prefill_admits_exactly_ep2_through_ep8_on_gfx1100_and_gfx1201() {
+    fn owner_routed_prefill_admits_exactly_ep2_through_ep8_on_gfx1100_gfx1201_and_gfx1200() {
         for ranks in 2usize..=8 {
             assert!(tile_ranks_supported(ranks), "{ranks}");
         }
         for ranks in [0usize, 1, 9, 16] {
             assert!(!tile_ranks_supported(ranks), "{ranks}");
         }
-        for arch in ["gfx1100", "gfx1201"] {
+        for arch in ["gfx1100", "gfx1201", "gfx1200"] {
             assert!(rdna_compute::moe::ep_tile_pm_arch(arch), "{arch}");
         }
-        for arch in ["gfx1200", "gfx1151", "gfx1101", "gfx942", ""] {
+        for arch in ["gfx1151", "gfx1101", "gfx942", ""] {
             assert!(!rdna_compute::moe::ep_tile_pm_arch(arch), "{arch:?}");
         }
     }
