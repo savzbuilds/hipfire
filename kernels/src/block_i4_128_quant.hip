@@ -45,7 +45,7 @@
 // `#define HIPFIRE_IU4_ONEPASS` ahead of this fragment, the gfx1151 C2
 // producers (`_gfx1151` symbols). Its DPP row_xmask reductions and rcp/Newton
 // codes are gfx11-legal; the bits equal the remap + `_wave<true>` search.
-#if IU4_A4_CANDIDATES == 2 && (defined(__gfx1201__) \
+#if IU4_A4_CANDIDATES == 2 && (defined(__gfx1201__) || defined(__gfx1200__) \
     || (defined(HIPFIRE_IU4_ONEPASS) && defined(__gfx1151__)))
 #define HIPFIRE_IU4_C2_ONEPASS 1
 #endif
@@ -438,7 +438,7 @@ __device__ __forceinline__ void emit_iu4_sidecar_from_producer8(
             if constexpr (Exact) {
                 quantize_block_i4_128_wave<false>(xv, out, lane);
             } else {
-#if defined(__gfx1201__) || defined(__gfx1100__) || defined(__gfx1151__) || defined(__gfx1150__)
+#if defined(__gfx1201__) || defined(__gfx1200__) || defined(__gfx1100__) || defined(__gfx1151__) || defined(__gfx1150__)
                 quantize_block_i4_128_wave<true>(xv, out, lane);
 #else
                 quantize_block_i4_128_wave<false>(xv, out, lane);

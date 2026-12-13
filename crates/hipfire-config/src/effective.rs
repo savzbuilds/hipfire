@@ -379,7 +379,7 @@ fn a8_rule(out: &mut Effective, builtin: bool, ctx: &ArchCtx) {
 fn sym_iu4_rule(out: &mut Effective, unset: bool, ctx: &ArchCtx) {
     let arch = ctx.arch();
     out.used_by_model = known_model(ctx).then_some(ctx.model_arch_id == Some(QWEN4_ARCH_ID));
-    let on_arch = matches!(arch, "gfx1100" | "gfx1151" | "gfx1201");
+    let on_arch = matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200");
     if !arch.is_empty() && !on_arch {
         out.used_on_gpu = false;
         if unset {
@@ -391,7 +391,7 @@ fn sym_iu4_rule(out: &mut Effective, unset: bool, ctx: &ArchCtx) {
     if unset {
         out.value = ConfigValue::Bool(true);
         out.by_arch_rule = on_arch;
-        out.reason = Some("unset: on for gfx1100/gfx1151/gfx1201".into());
+        out.reason = Some("unset: on for gfx1100/gfx1151/gfx1201/gfx1200".into());
     }
 }
 
@@ -859,13 +859,13 @@ mod tests {
 
     #[test]
     fn sym_iu4_unset_is_on_for_gfx1100_gfx1151_and_gfx1201() {
-        for arch in ["gfx1100", "gfx1151", "gfx1201"] {
+        for arch in ["gfx1100", "gfx1151", "gfx1201", "gfx1200"] {
             let e = eff(SYM_IU4_KEY, &ctx(arch));
             assert_eq!(e.value, ConfigValue::Bool(true), "{arch}");
             assert!(e.by_arch_rule && e.used_on_gpu);
             assert_eq!(
                 e.reason.as_deref(),
-                Some("unset: on for gfx1100/gfx1151/gfx1201")
+                Some("unset: on for gfx1100/gfx1151/gfx1201/gfx1200")
             );
             assert_eq!(e.applies, Applies::ServeRestart);
         }

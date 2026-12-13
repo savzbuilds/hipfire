@@ -1227,7 +1227,7 @@ impl FeatureFlags {
             };
             append_hipcc_flag(&format!("-DIU4_A4_CANDIDATES={candidates}"));
         }
-        if arch == "gfx1201" {
+        if matches!(arch, "gfx1201" | "gfx1200") {
             let policy_flag = match value("HIPFIRE_GFX12_WEIGHT_LOAD_POLICY").ok().as_deref() {
                 None | Some("") | Some("rt") => None,
                 Some("global") => Some("-DHIPFIRE_GFX12_WEIGHT_GLOBAL_LOADS=1"),
