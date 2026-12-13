@@ -54,7 +54,7 @@ pub const QWEN4_35B_A3B_PROFILE_ID: &str = "qwen4-35b-a3b";
 /// gfx1100 at the fully resident 32K serve load: 75 / 68 against 68 / 58 tok/s, ahead on
 /// nine of ten turns).  Another architecture declares no floor for the model until the
 /// same A/B is measured there.
-pub const QWEN4_35B_MTP_FLOOR_ARCHS: &[&str] = &["gfx1201", "gfx1151", "gfx1100"];
+pub const QWEN4_35B_MTP_FLOOR_ARCHS: &[&str] = &["gfx1201", "gfx1200", "gfx1151", "gfx1100"];
 /// The Qwen4-35B-A3B layers whose routed-expert prefill runs the A4 (int4 activation)
 /// numerics on gfx1201 ([`Qwen4Profile::moe_iu4_layers`]); the rest run A8.  A4 is faster
 /// but costs quality on two routes.  On the prompt route every A4 layer adds about the same
@@ -357,7 +357,9 @@ impl Qwen4Profile {
         caps: &rdna_compute::arch_caps::ArchCaps,
     ) -> rdna_compute::LayerSet {
         match self {
-            Self::Moe35bA3b if caps.is_gfx1201() => QWEN4_35B_IU4_LAYERS_GFX1201,
+            Self::Moe35bA3b if caps.is_gfx1201() || caps.is_gfx1200() => {
+                QWEN4_35B_IU4_LAYERS_GFX1201
+            }
             _ => rdna_compute::LayerSet::EMPTY,
         }
     }

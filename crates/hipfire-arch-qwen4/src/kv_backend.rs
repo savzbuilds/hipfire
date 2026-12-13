@@ -53,7 +53,7 @@ impl From<KvBackend> for Qwen4KvBackend {
 /// The architectures whose Qwen4 QSA VMM state is certified unconditionally:
 /// gfx1151 (F32 state), gfx1201 (fp8 state), gfx942 (F32 or FNUZ fp8 state)
 /// and gfx1100.
-const VMM_ARCHS: [&str; 4] = ["gfx1151", "gfx1201", "gfx942", "gfx1100"];
+const VMM_ARCHS: [&str; 5] = ["gfx1151", "gfx1201", "gfx1200", "gfx942", "gfx1100"];
 
 /// Why Qwen4 QSA context arenas on a `gpu_arch` device cannot be VMM owners,
 /// or `None` when they can: exactly gfx1151, gfx1201, gfx942 or gfx1100, not
@@ -232,7 +232,7 @@ mod tests {
 
     #[test]
     fn vmm_is_refused_off_certified_arches_and_without_the_runtime() {
-        for arch in ["gfx1100", "gfx1151", "gfx1201", "gfx942"] {
+        for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx1201", "gfx942"] {
             if cfg!(windows) || hipfire_config::devices::vmm_kv_platform_refusal().is_some() {
                 assert!(qwen4_vmm_refusal(arch, true).is_some());
             } else {
@@ -241,8 +241,8 @@ mod tests {
                     .is_some_and(|reason| reason.contains("granularity")));
             }
         }
-        // Other arches are refused with the certified list, gfx1100 included.
-        assert!(qwen4_vmm_refusal("gfx1200", true).is_some_and(|reason| {
+        // Other arches are refused with the certified list.
+        assert!(qwen4_vmm_refusal("gfx1101", true).is_some_and(|reason| {
             reason.contains("gfx1151")
                 && reason.contains("gfx1201")
                 && reason.contains("gfx942")

@@ -1557,7 +1557,7 @@ pub(crate) fn qwen4_decode_q8_copies(
 ) -> Option<DecodeCopyKind> {
     if caps.is_gfx1151() && profile.is_flash_next() {
         Some(DecodeCopyKind::Q8Full)
-    } else if (caps.is_gfx1201() || caps.is_gfx1151())
+    } else if (caps.is_gfx1201() || caps.is_gfx1200() || caps.is_gfx1151())
         && profile.is_moe_35b()
         && single_scope
         && !hipfire_config::topology::qwen4_ep().is_ok_and(|ep| ep >= 2)
@@ -1603,7 +1603,7 @@ pub(crate) fn qwen4_head_decode_copies(
     profile: &Qwen4Profile,
     caps: &rdna_compute::arch_caps::ArchCaps,
 ) -> bool {
-    caps.is_gfx1201() && profile.is_moe_35b()
+    (caps.is_gfx1201() || caps.is_gfx1200()) && profile.is_moe_35b()
 }
 
 /// The BF16 sources of the head's decode copies in slot order ([`HEAD_DECODE_Q8_SLOTS`]); `None`
@@ -19706,8 +19706,10 @@ impl Qwen4GpuForward {
                         slots: capture_layers.len(),
                         bf16: bf16_state && !capture.mixed_read,
                     });
+                let ttft_exec = std::env::var_os("HIPFIRE_TTFT_TRACE").filter(|_| self.prefill_scope);
                 let mut execute = |gpu: &mut Gpu, steps: &[Step<'_>]| {
-                    match (capture_hooks.as_mut(), hess_hooks.as_mut()) {
+                    let t_s = std::time::Instant::now();
+                    let r = match (capture_hooks.as_mut(), hess_hooks.as_mut()) {
                         (Some(hooks), _) => {
                             execute_validated_steps_with_moe_hooks(gpu, &ctx, steps, hooks)
                         }
@@ -19715,8 +19717,15 @@ impl Qwen4GpuForward {
                             execute_validated_steps_with_moe_hooks(gpu, &ctx, steps, hooks)
                         }
                         (None, None) => execute_validated_steps(gpu, &ctx, steps),
+                    };
+                    if ttft_exec.is_some() {
+                        eprintln!(
+                            "[ttft-trace] exec_steps n_steps={} ms={:.2}",
+                            steps.len(),
+                            t_s.elapsed().as_secs_f64() * 1000.0
+                        );
                     }
-                    .map_err(|error| {
+                    r.map_err(|error| {
                         Qwen4GpuForwardError::Dispatch(format!(
                             "execute Qwen4 layer program: {error:?}"
                         ))
@@ -19994,6 +20003,7 @@ impl Qwen4GpuForward {
             // every route, so the tape must not replay it a second time.
             gpu.replay.mark_body_end();
             if let Some(requested_rows) = requested_rows.filter(|_| last && !hessian_truncated) {
+                let t_head = std::time::Instant::now();
                 let final_hyper = final_hyper
                     .as_ref()
                     .ok_or_else(|| invalid("Qwen4 final hyper disappeared before execution"))?;
@@ -20034,6 +20044,12 @@ impl Qwen4GpuForward {
                         Qwen4GpuForwardError::Dispatch(format!("execute Qwen4 LM head: {error:?}"))
                     },
                 )?;
+                if self.prefill_scope && std::env::var_os("HIPFIRE_TTFT_TRACE").is_some() {
+                    eprintln!(
+                        "[ttft-trace] head={:.2}ms",
+                        t_head.elapsed().as_secs_f64() * 1000.0
+                    );
+                }
 
                 if let Some(top1) = top1 {
                     argmax_f32(

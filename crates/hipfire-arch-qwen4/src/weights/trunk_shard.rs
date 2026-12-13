@@ -82,7 +82,11 @@ pub fn trunk_shard_switch() -> ShardSwitch {
 /// Whether the shipped default applies: expert parallelism of exactly two ranks over exactly two
 /// visible gfx1201 cards (the only shape the fused all-reduce kernel and the measurements cover).
 pub fn default_applies_given(ep: usize, archs: &[&str]) -> bool {
-    ep == 2 && archs.len() == 2 && archs.iter().all(|arch| *arch == "gfx1201")
+    ep == 2
+        && archs.len() == 2
+        && archs
+            .iter()
+            .all(|arch| matches!(*arch, "gfx1201" | "gfx1200"))
 }
 
 /// [`default_applies_given`] for this process: the Qwen4 expert-parallel degree
@@ -1391,6 +1395,7 @@ mod tests {
         assert!(requested_for(ShardSwitch::Default, true));
         assert!(!requested_for(ShardSwitch::Default, false));
         assert!(default_applies_given(2, &["gfx1201", "gfx1201"]));
+        assert!(default_applies_given(2, &["gfx1200", "gfx1200"]));
         assert!(!default_applies_given(1, &["gfx1201", "gfx1201"]));
         assert!(!default_applies_given(2, &["gfx1201"]));
         assert!(!default_applies_given(2, &["gfx1201", "gfx1100"]));

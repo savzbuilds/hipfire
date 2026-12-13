@@ -5800,7 +5800,16 @@ impl Qwen4Bundle {
         reused: usize,
         logits: &GpuTensor,
     ) -> Result<(), BundleError> {
+        let ttft_trace = std::env::var_os("HIPFIRE_TTFT_TRACE").is_some();
+        let t_sb = std::time::Instant::now();
         self.session_begin(gpu, prompt, reused, SessionRoute::Ar)?;
+        if ttft_trace {
+            eprintln!(
+                "[ttft-trace] session_begin reused={reused}/{} ms={:.2}",
+                prompt.len(),
+                t_sb.elapsed().as_secs_f64() * 1000.0
+            );
+        }
         // The one selector verdict of the WHOLE remaining prompt, before the
         // session-boundary split below: a layer-major request keeps its
         // boundaries as in-window cuts, so it sweeps the experts once per
@@ -5829,10 +5838,19 @@ impl Qwen4Bundle {
                 self.session_next_boundary().unwrap_or(prompt.len())
             };
             self.set_ple_lookahead(&prompt[end..]);
+            let t_chk = std::time::Instant::now();
             if end < prompt.len() {
                 self.forward_chunk_silent_incumbent(gpu, &prompt[pos..end])?;
             } else {
                 self.forward_chunk_final_incumbent(gpu, &prompt[pos..end], logits, None)?;
+            }
+            if ttft_trace {
+                eprintln!(
+                    "[ttft-trace] chunk [{}..{}] ms={:.2}",
+                    pos,
+                    end,
+                    t_chk.elapsed().as_secs_f64() * 1000.0
+                );
             }
             windows.push((pos - reused, end - pos));
             if self.session_next_boundary() == Some(end) {

@@ -2857,14 +2857,14 @@ mod tests {
                 ));
             }
         }
-        for arch in ["gfx1100", "gfx1151", "gfx1201"] {
+        for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx1201"] {
             assert!(matches!(
                 expert_slab_plan(&slab_metadata(), &headers(Mq2I4), Some(arch)),
                 Err(Qwen4ArtifactError::ExpertSlabKernelsUnavailable { .. })
             ));
         }
-        // MQ4-only: admitted on all three, no cold experts.
-        for arch in ["gfx1100", "gfx1151", "gfx1201"] {
+        // MQ4-only: admitted on all four, no cold experts.
+        for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx1201"] {
             let plan = expert_slab_plan(&slab_metadata(), &headers(Mq4Xts), Some(arch))
                 .unwrap()
                 .expect("MQ4-only admitted");
@@ -2926,7 +2926,7 @@ mod tests {
             expert_slab_plan(&slab_metadata(), &alternating, Some("gfx1151")).is_ok(),
             SLAB_ROUTE_GFX1151_E8P_RECEIPTS_LANDED
         );
-        for arch in [Some("gfx942"), Some("gfx1200"), None] {
+        for arch in [Some("gfx942"), Some("gfx1101"), None] {
             assert!(!arch.is_some_and(slab_route_admitted));
             assert!(matches!(
                 expert_slab_plan(&slab_metadata(), &headers(E8pI4), arch),
@@ -3026,12 +3026,13 @@ mod tests {
     #[test]
     fn slab_route_admission_follows_each_arch_receipts() {
         assert_eq!(slab_route_admitted("gfx1201"), SLAB_ROUTE_RECEIPTS_LANDED);
+        assert_eq!(slab_route_admitted("gfx1200"), SLAB_ROUTE_RECEIPTS_LANDED);
         assert_eq!(
             slab_route_admitted("gfx1151"),
             SLAB_ROUTE_GFX1151_RECEIPTS_LANDED
         );
         assert_eq!(slab_route_admitted("gfx1100"), SLAB_ROUTE_RECEIPTS_LANDED);
-        for other in ["gfx1200", "gfx1101", "gfx1151x", "GFX1151", "gfx942", ""] {
+        for other in ["gfx1101", "gfx1151x", "GFX1151", "gfx942", ""] {
             assert!(!slab_route_admitted(other), "{other:?}");
         }
     }
@@ -3039,10 +3040,10 @@ mod tests {
     /// `slab_route_admitted` is the central MQ4 capability AND the arch's own receipts flag.
     #[test]
     fn slab_route_admission_is_the_mq4_matrix_gate_and_the_arch_receipts_flag() {
-        for arch in ["gfx1100", "gfx1151", "gfx1201", "gfx1200", "gfx942", ""] {
+        for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx1201", "gfx942", ""] {
             let flag = match arch {
                 "gfx1151" => SLAB_ROUTE_GFX1151_RECEIPTS_LANDED,
-                "gfx1100" | "gfx1201" => SLAB_ROUTE_RECEIPTS_LANDED,
+                "gfx1100" | "gfx1200" | "gfx1201" => SLAB_ROUTE_RECEIPTS_LANDED,
                 _ => false,
             };
             assert_eq!(

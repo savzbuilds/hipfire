@@ -7183,7 +7183,12 @@ mod tests {
             assert_eq!(runtime_overhead_bytes("gfx1100", false, ranks), None);
             assert_eq!(runtime_overhead_bytes_ep("gfx1100", false, ranks), None);
         }
-        for arch in ["gfx1101", "gfx1151", "gfx1200", "gfx942", "gfx12010", ""] {
+        assert_eq!(runtime_overhead_bytes("gfx1200", false, 1), None);
+        assert_eq!(
+            runtime_overhead_bytes_ep("gfx1200", false, 2),
+            Some(QWEN4_EP2_RUNTIME_OVERHEAD_GFX1201_BYTES)
+        );
+        for arch in ["gfx1101", "gfx1151", "gfx942", "gfx12010", ""] {
             assert_eq!(runtime_overhead_bytes(arch, false, 1), None, "{arch}");
             assert_eq!(runtime_overhead_bytes_ep(arch, false, 2), None, "{arch}");
         }
@@ -7760,6 +7765,7 @@ mod tests {
         };
         for (arch, kind, expected) in [
             ("gfx1151", DecodeCopyKind::Q8g, g1201),
+            ("gfx1200", DecodeCopyKind::Q8g, g1201 + head),
             ("gfx1201", DecodeCopyKind::Q8g, g1201 + head),
         ] {
             assert_eq!(charge(&Qwen4Profile::Moe35bA3b, arch), expected, "{arch}");
@@ -7777,7 +7783,7 @@ mod tests {
         }
         assert_eq!(DecodeCopyKind::Q8Full.slots(), 7);
         assert_eq!(DecodeCopyKind::Q8g.slots(), 9);
-        for arch in ["gfx1100", "gfx1101", "gfx1200", "gfx942", "gfx1030"] {
+        for arch in ["gfx1100", "gfx1101", "gfx942", "gfx1030"] {
             assert_eq!(charge(&Qwen4Profile::Moe35bA3b, arch), 0, "{arch}");
             assert_eq!(
                 qwen4_decode_q8_copies(&Qwen4Profile::Moe35bA3b, &caps(arch), true),
@@ -7877,9 +7883,9 @@ mod tests {
             |arch: &str| ArchCaps::new(arch, std::sync::Arc::new(FeatureFlags::for_test(arch)));
         for (arch, expected) in [
             ("gfx1201", true),
+            ("gfx1200", true),
             ("gfx1151", false),
             ("gfx1100", false),
-            ("gfx1200", false),
             ("gfx942", false),
         ] {
             assert_eq!(
