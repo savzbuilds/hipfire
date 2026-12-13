@@ -136,6 +136,10 @@ pub fn runtime_overhead_bytes_ep(arch: &str, unified_memory: bool, ranks: usize)
     match (arch, ranks) {
         ("gfx1201", 1) => Some(QWEN4_RUNTIME_OVERHEAD_GFX1201_BYTES),
         ("gfx1201", 2) => Some(QWEN4_EP2_RUNTIME_OVERHEAD_GFX1201_BYTES),
+        // Fork addition: Navi 44 (gfx1200) EP2 charges the gfx1201 EP2 term
+        // (same gfx12 family/runtime). UNMEASURED on gfx1200 - validate
+        // headroom live (sysfs vs traced) before trusting all-resident EP2.
+        ("gfx1200", 2) => Some(QWEN4_EP2_RUNTIME_OVERHEAD_GFX1201_BYTES),
         ("gfx1100", 1) => Some(QWEN4_RUNTIME_OVERHEAD_GFX1100_BYTES),
         _ => None,
     }
