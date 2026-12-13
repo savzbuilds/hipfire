@@ -8335,11 +8335,14 @@ fn prefill_expert_iu4_gate_up_stage(
         plan.intermediate,
         "gate/up rows",
     )?;
+    let tile_ids = p
+        .ep_tile_exchange
+        .map_or(p.expert_tile_ids, |tx| tx.tile_ids_owned);
     if expert_iu4_is_a8(p) {
         let xq = hip!(gpu.qwen4_moe_rotate256_i8(p.x_norm_batch, plan.hidden, plan.rows))?;
         return hip!(gpu.gemm_qwen4_moe_gate_up_silu_a8_sym(
             p.expert_gate_up_ptrs,
-            p.expert_tile_ids,
+            tile_ids,
             p.sorted_slot_index,
             &xq,
             &y,
@@ -8353,7 +8356,7 @@ fn prefill_expert_iu4_gate_up_stage(
     let xq = hip!(gpu.qwen4_moe_rotate256_i4(p.x_norm_batch, plan.hidden, plan.rows))?;
     hip!(gpu.gemm_qwen4_moe_gate_up_silu_iu4_sym(
         p.expert_gate_up_ptrs,
-        p.expert_tile_ids,
+        tile_ids,
         p.sorted_slot_index,
         &xq,
         &y,
@@ -8387,6 +8390,9 @@ fn prefill_expert_iu4_down_stage(
         plan.hidden,
         "down rows",
     )?;
+    let tile_ids = p
+        .ep_tile_exchange
+        .map_or(p.expert_tile_ids, |tx| tx.tile_ids_owned);
     if expert_iu4_is_a8(p) {
         let xq = hip!(gpu.qwen4_moe_rotate128_i8(
             &h,
@@ -8395,9 +8401,14 @@ fn prefill_expert_iu4_down_stage(
             plan.grouped_rows,
             plan.total_slots,
         ))?;
+        if let Some(tx) = p.ep_tile_exchange.filter(|tx| !tx.exchange.mask_only()) {
+            tx.exchange.before_down(gpu).map_err(|error| {
+                DispatchError::Hip(format!("expert_iu4 tile exchange: {error}"))
+            })?;
+        }
         return hip!(gpu.gemm_qwen4_moe_down_a8_sym(
             p.expert_down_ptrs,
-            p.expert_tile_ids,
+            tile_ids,
             p.sorted_slot_index,
             &xq,
             &y,
@@ -8415,9 +8426,15 @@ fn prefill_expert_iu4_down_stage(
         plan.grouped_rows,
         plan.total_slots,
     ))?;
+    if let Some(tx) = p.ep_tile_exchange.filter(|tx| !tx.exchange.mask_only()) {
+        // Wait for peers to finish pulling this rank's `y_down_grouped` from the previous exchange.
+        tx.exchange
+            .before_down(gpu)
+            .map_err(|error| DispatchError::Hip(format!("expert_iu4 tile exchange: {error}")))?;
+    }
     hip!(gpu.gemm_qwen4_moe_down_iu4_sym(
         p.expert_down_ptrs,
-        p.expert_tile_ids,
+        tile_ids,
         p.sorted_slot_index,
         &xq,
         &y,

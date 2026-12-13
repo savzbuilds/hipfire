@@ -3336,9 +3336,10 @@ fn lower_prefill<'a>(
         ));
     }
     if params.ep_tile_exchange.is_some()
-        && (!selection
+        && (!(selection
             .route
             .is_some_and(MoeRouteCapability::is_qt44_qt53_grouped)
+            || params.expert_iu4.is_some())
             || !selection.uses_grouped_rows()
             || params.routed_out.is_some()
             || params.ep_row_gather.is_some())
@@ -3554,6 +3555,9 @@ fn lower_prefill<'a>(
         if selection.uses_grouped_rows() {
             append_step(&mut steps, Step::MoeStage(op(state), MoeStage::Scatter))?;
         }
+        if params.ep_tile_exchange.is_some() {
+            append_step(&mut steps, Step::MoeStage(op(state), MoeStage::TileMask))?;
+        }
         append_step(&mut steps, Step::MoeStage(op(state), MoeStage::GateUp))?;
         if selection.uses_grouped_rows() {
             append_step(&mut steps, Step::MoeStage(op(state), MoeStage::Unscatter))?;
@@ -3565,6 +3569,15 @@ fn lower_prefill<'a>(
         &mut steps,
         Step::MoeStage(op(state), MoeStage::MutationFence),
     )?;
+    if params
+        .ep_tile_exchange
+        .is_some_and(|tx| !tx.exchange.mask_only())
+    {
+        append_step(
+            &mut steps,
+            Step::MoeStage(op(state), MoeStage::TileExchange),
+        )?;
+    }
     let compact_ep = matches!(
         params.prelude.route,
         super::sealed_moe::PrefillRouteMode::ProduceRoot { .. }
@@ -5766,7 +5779,6 @@ pub(super) fn decide_expert_iu4(f: &ExpertIu4Facts) -> ExpertIu4Decision {
         (s.cpu_split, X::CpuSplit),
         (s.routed_out, X::RoutedOut),
         (s.ep_row_gather, X::EpRowGather),
-        (s.ep_tile_exchange, X::EpTileExchange),
         (s.canonical_slot_order, X::CanonicalSlotOrder),
         (s.staged_expert_tables, X::StagedExpertTables),
         (
@@ -7597,14 +7609,6 @@ mod tests {
                     ..base
                 },
                 Exclusion(X::EpRowGather),
-            ),
-            (
-                "EP tile exchange",
-                ExpertIu4Facts {
-                    shape: shape(|s| s.ep_tile_exchange = true),
-                    ..base
-                },
-                Exclusion(X::EpTileExchange),
             ),
             (
                 "canonical slot-order (root-routed EP)",

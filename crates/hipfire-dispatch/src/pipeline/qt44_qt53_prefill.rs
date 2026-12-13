@@ -2208,11 +2208,20 @@ pub(crate) fn tile_mask(
     tx: MoeTileExchangeParams<'_>,
     grouped_rows: usize,
 ) -> Result<(), DispatchError> {
-    require_geometry(p)?;
-    if !tile_exchange_route(gpu, p) {
-        return Err(DispatchError::Hip(
-            "qt44 tile mask: the owner-routed chunk exchange needs the symmetric IU4 arm or the F16 WMMA grouped route".into(),
-        ));
+    if p.expert_iu4.is_some() {
+        if p.down_m == 0 || !p.down_m.is_multiple_of(512) {
+            return Err(DispatchError::Hip(format!(
+                "qt44 tile mask: generic expert_iu4 needs down_m a multiple of 512, got {}",
+                p.down_m
+            )));
+        }
+    } else {
+        require_geometry(p)?;
+        if !tile_exchange_route(gpu, p) {
+            return Err(DispatchError::Hip(
+                "qt44 tile mask: the owner-routed chunk exchange needs the symmetric IU4 arm or the F16 WMMA grouped route".into(),
+            ));
+        }
     }
     let (rank, table, n_exp) = tx.exchange.owners();
     if n_exp != p.n_exp {
@@ -2316,11 +2325,20 @@ pub(crate) fn tile_exchange(
     tx: MoeTileExchangeParams<'_>,
     grouped_rows: usize,
 ) -> Result<(), DispatchError> {
-    require_geometry(p)?;
-    if !tile_exchange_route(gpu, p) {
-        return Err(DispatchError::Hip(
-            "qt44 tile exchange: the owner-routed chunk exchange needs the symmetric IU4 arm or the F16 WMMA grouped route".into(),
-        ));
+    if p.expert_iu4.is_some() {
+        if p.down_m == 0 || !p.down_m.is_multiple_of(512) {
+            return Err(DispatchError::Hip(format!(
+                "qt44 tile exchange: generic expert_iu4 needs down_m a multiple of 512, got {}",
+                p.down_m
+            )));
+        }
+    } else {
+        require_geometry(p)?;
+        if !tile_exchange_route(gpu, p) {
+            return Err(DispatchError::Hip(
+                "qt44 tile exchange: the owner-routed chunk exchange needs the symmetric IU4 arm or the F16 WMMA grouped route".into(),
+            ));
+        }
     }
     tile_exchange_eager_only(gpu, "exchange")?;
     tx.exchange
