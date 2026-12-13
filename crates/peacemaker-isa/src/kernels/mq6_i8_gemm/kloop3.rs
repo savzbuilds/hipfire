@@ -31,7 +31,7 @@
 //! groups run before the loop in one of three arms (`wg_if_else` on `r`; arm `r` starts its rings
 //! at buffer `(3 - r) % 3`, runs the staging of slabs 0 and 1 and `r` full groups) that leave the
 //! rings in one state. Code: 3 arm groups + 3 body groups + 1 peeled group.
-use super::{fold_and_b2, label, seed_fill, tail_label, trips_cmp, Hooks, Pr, Stage, Work};
+use super::{Rdna4Target, fold_and_b2, label, seed_fill, tail_label, trips_cmp, Hooks, Pr, Stage, Work};
 use crate::kernels::mq6_i8_gemm::{
     blocks, prologue, publish, spec, Gen, Lds, MetaD, MetaS, PayA, PayW, Wg, EPI, K_BEGIN, K_LOOP,
     K_LOOP_END,
@@ -118,8 +118,8 @@ fn queue_slab(st: &mut Stage<3>, gs: &Gen, slab: u32, srd: u8, meta: bool) -> Re
     Ok(())
 }
 
-fn block3(
-    wg: &mut Wg,
+fn block3<T: Rdna4Target>(
+    wg: &mut Wg<T>,
     g: &Gen,
     sets: &[Gen; 2],
     blk: Blk,
@@ -220,8 +220,8 @@ fn block3(
 
 /// One full 256-K group: block plane 0 (steps `srd_a[0]`), block plane 1 (steps `srd_a[1]`), and
 /// the group offsets' move. `gtag` names the blocks; `end` closes the second one.
-fn group3(
-    wg: &mut Wg,
+fn group3<T: Rdna4Target>(
+    wg: &mut Wg<T>,
     g: &Gen,
     sets: &[Gen; 2],
     gtag: &str,
@@ -269,8 +269,8 @@ fn group3(
 /// lands in buffer `k`, slab 1 in `k + 1`; two barriers (the first primes A, W, DS, SZ with slab 0
 /// and plane 0, the second rotates A, W over the still vacant `cur` to slab 0). Ends in the entry
 /// state of block 0.
-fn head(
-    wg: &mut Wg,
+fn head<T: Rdna4Target>(
+    wg: &mut Wg<T>,
     g: &Gen,
     sets: &[Gen; 2],
     (ra, rw, rd, rs): Free3,
@@ -334,7 +334,7 @@ fn head(
 }
 
 /// Arm `r`: the rings start at buffer `(3 - r) % 3`, block 0 is staged, `r` full groups run.
-fn arm(wg: &mut Wg, g: &Gen, sets: &[Gen; 2], r: usize, rings: Free3) -> Result<Lds<3>, String> {
+fn arm<T: Rdna4Target>(wg: &mut Wg<T>, g: &Gen, sets: &[Gen; 2], r: usize, rings: Free3) -> Result<Lds<3>, String> {
     let mut lds = head(wg, g, sets, rings, (3 - r) % 3)?;
     // The arm's last fold ends at a label of its own: another arm's blocks follow textually.
     let end = label(&format!("a{r}_end"));
@@ -351,7 +351,7 @@ fn arm(wg: &mut Wg, g: &Gen, sets: &[Gen; 2], r: usize, rings: Free3) -> Result<
 
 /// The depth-3 kernel body: prologue front, the `K` split, block 0's fetch, the arms, the loop
 /// of three-group trips, the peeled group. Leaves the kernel at the epilogue label's position.
-pub(crate) fn emit(wg: &mut Wg, g: &Gen, end: &End, rings: Free3) -> Result<(), String> {
+pub(crate) fn emit<T: Rdna4Target>(wg: &mut Wg<T>, g: &Gen, end: &End, rings: Free3) -> Result<(), String> {
     prologue::pre(wg, g, end)?;
     blocks::ring3_split(wg.isa(), g)?;
     prologue::fetch0(wg.isa(), g)?;
@@ -360,7 +360,7 @@ pub(crate) fn emit(wg: &mut Wg, g: &Gen, end: &End, rings: Free3) -> Result<(), 
     let sets = [g.pf_set(0)?, g.pf_set(1)?];
 
     let lt =
-        |wg: &mut Wg, imm: u32| wg.scmp_wg_uniform(blocks::ring3_cmp_insn(g, "s_cmp_lg_u32", imm)?);
+        |wg: &mut Wg<T>, imm: u32| wg.scmp_wg_uniform(blocks::ring3_cmp_insn(g, "s_cmp_lg_u32", imm)?);
     let sel = lt(wg, 0)?;
     let lds = wg.wg_if_else(
         sel,

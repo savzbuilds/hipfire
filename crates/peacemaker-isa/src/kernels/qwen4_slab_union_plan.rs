@@ -95,7 +95,7 @@ pub fn symbol(arch: Arch) -> String {
 
 /// Emit the architecture-specific integer planner, not an image retag.
 pub fn emit(arch: Arch) -> Result<Emitted, String> {
-    if !matches!(arch, Arch::Gfx1151 | Arch::Gfx1201 | Arch::Gfx1100) {
+    if !matches!(arch, Arch::Gfx1151 | Arch::Gfx1201 | Arch::Gfx1200 | Arch::Gfx1100) {
         return Err(format!(
             "qwen4_slab_union_plan: unsupported {}",
             arch.name()

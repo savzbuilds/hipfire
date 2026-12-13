@@ -69,6 +69,9 @@ type R = Result<(), String>;
 pub const KERNEL_ID: &str = "fa_qresident_a3b_pm";
 /// Module / cache key.
 pub const MODULE: &str = "fa_qresident_a3b_pm_gfx1201";
+pub fn module_for(arch: Arch) -> String { format!("fa_qresident_a3b_pm_{}", arch.name()) }
+pub fn symbol_direct_for(arch: Arch) -> String { format!("attention_fp8_e4m3_fa2_gqa_qresident_v2_q8_a3b_pm_{}", arch.name()) }
+pub fn symbol_range_for(arch: Arch) -> String { format!("attention_fp8_e4m3_fa2_gqa_qresident_v2_q8_range_a3b_pm_{}", arch.name()) }
 /// Direct export (the PM twin of `attention_fp8_e4m3_fa2_gqa_qresident_v2_q8_a3b_gfx1201`).
 pub const SYMBOL_DIRECT: &str = "attention_fp8_e4m3_fa2_gqa_qresident_v2_q8_a3b_pm_gfx1201";
 /// Range export (the PM twin of `attention_fp8_e4m3_fa2_gqa_qresident_v2_q8_range_a3b_gfx1201`).
@@ -113,7 +116,7 @@ impl FaQresSpec {
 }
 
 fn admit(arch: Arch, spec: &FaQresSpec) -> R {
-    if arch != Arch::Gfx1201 {
+    if !matches!(arch, Arch::Gfx1201 | Arch::Gfx1200) {
         return Err("fa_qresident: built for gfx1201 only".into());
     }
     spec.validate()
@@ -503,7 +506,7 @@ fn plan(l: &L) -> Result<RegPlan, String> {
     Ok(p)
 }
 
-fn kernel_spec(symbol: &str, variant: &str) -> KernelSpec {
+fn kernel_spec(arch: Arch, symbol: &str, variant: &str) -> KernelSpec {
     let kernargs = KernargLayout::new(KERNARG_BYTES)
         .pointer_access("q_codes", 0, Access::ReadOnly)
         .pointer_access("q_scales", 8, Access::ReadOnly)
@@ -519,7 +522,7 @@ fn kernel_spec(symbol: &str, variant: &str) -> KernelSpec {
     KernelSpec {
         kernel_id: KERNEL_ID.into(),
         variant: variant.into(),
-        arch: Arch::Gfx1201,
+        arch,
         symbol: symbol.into(),
         kernargs,
         user_sgpr_count: 2,
@@ -1772,7 +1775,7 @@ fn epilogue(b: &mut Builder, l: &L) -> R {
     exec_restore(b, S_SAVE)?;
     b.wait_all()?;
     b.label(&end)?;
-    b.control(Sop::End.encode(Arch::Gfx1201)?)
+    b.control(Sop::End.encode(b.spec.arch)?)
 }
 
 // ------------------------------------------------------------------ emission
@@ -1780,12 +1783,12 @@ fn epilogue(b: &mut Builder, l: &L) -> R {
 pub fn emit(arch: Arch, spec: &FaQresSpec, range: bool) -> Result<Emitted, String> {
     admit(arch, spec)?;
     let (symbol, variant, tag) = if range {
-        (SYMBOL_RANGE, "range", "r")
+        (symbol_range_for(arch), "range", "r")
     } else {
-        (SYMBOL_DIRECT, "direct", "d")
+        (symbol_direct_for(arch), "direct", "d")
     };
     let l = L { tag };
-    let mut b = Builder::new(kernel_spec(symbol, variant), plan(&l)?);
+    let mut b = Builder::new(kernel_spec(arch, &symbol, variant), plan(&l)?);
     b.enable_delay_alu();
     b.enable_workgroup_id_z();
     for (id, (name, base)) in [("buf0", 0u32), ("buf1", BUFB)].into_iter().enumerate() {
@@ -1806,7 +1809,7 @@ pub fn emit_module(
 ) -> Result<(Vec<Emitted>, String, super::iu4_gemm::ModuleProof), String> {
     admit(arch, spec)?;
     let emitted = vec![emit(arch, spec, false)?, emit(arch, spec, true)?];
-    let (text, proof) = super::iu4_gemm::module(&emitted, MODULE)?;
+    let (text, proof) = super::iu4_gemm::module(&emitted, &module_for(arch))?;
     Ok((emitted, text, proof))
 }
 

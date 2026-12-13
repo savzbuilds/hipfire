@@ -60,7 +60,7 @@ pub mod spec;
 use crate::kernels::common::op;
 use crate::{reg::Live, Builder, Emitted, KernelSpec, RegPlan};
 use peacemaker_author::{
-    Free, Gfx1201, Gfx12Waits, LdsWrite, Pending, Published, Ring, Wave, Workgroup, Writing,
+    Free, Gfx1200, Gfx1201, Gfx12Waits, LdsWrite, Pending, Published, Ring, Split, Target, Wave, Workgroup, Writing,
 };
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -505,9 +505,9 @@ impl Gen {
         Ok(p)
     }
 
-    fn declare_lds(
+    fn declare_lds<T: Rdna4Target>(
         &self,
-        wg: &mut Wg,
+        wg: &mut Wg<T>,
     ) -> Result<
         (
             Ring<PayA, Free, Free>,
@@ -545,9 +545,9 @@ impl Gen {
     /// The depth-3 rings: A and W over three slab buffers each (`A0 W0 A1 W1 A2 W2`), DS/SZ over
     /// their two planes; every buffer `Free`.
     #[allow(clippy::type_complexity)]
-    fn declare_lds3(
+    fn declare_lds3<T: Rdna4Target>(
         &self,
-        wg: &mut Wg,
+        wg: &mut Wg<T>,
     ) -> Result<
         (
             Ring<PayA, Free, Free, 3>,
@@ -558,7 +558,7 @@ impl Gen {
         String,
     > {
         let l = self.spec.tile.layout();
-        let slab = |wg: &mut Wg, s: usize, an: &str, wn: &str| {
+        let slab = |wg: &mut Wg<T>, s: usize, an: &str, wn: &str| {
             Ok::<_, String>((
                 wg.lds(an, l.a_slot(s)?, l.a_bytes)?,
                 wg.lds(wn, l.w_slot(s)?, l.w_bytes)?,
@@ -588,8 +588,11 @@ pub enum PayA {}
 pub enum PayW {}
 pub enum MetaD {}
 pub enum MetaS {}
-pub(crate) type Wg<'b> = Workgroup<'b, Gfx1201, Builder>;
-pub(crate) type Wv<'b> = Wave<'b, Gfx1201, Builder>;
+pub(crate) trait Rdna4Target: Target<Waits = Gfx12Waits, Barrier = Split> {}
+impl Rdna4Target for Gfx1201 {}
+impl Rdna4Target for Gfx1200 {}
+pub(crate) type Wg<'b, T> = Workgroup<'b, T, Builder>;
+pub(crate) type Wv<'b, T> = Wave<'b, T, Builder>;
 /// The four rings of the K-loop: the A/W payload rings `D` deep (`2`, or `3` for [`RingDepth::Three`]),
 /// the DS/SZ metadata planes always two deep.
 pub(crate) type Lds<const D: usize = 2> = (
@@ -609,7 +612,14 @@ pub fn emit(spec: Spec) -> Result<Emitted, String> {
     if spec.stacked() {
         b.enable_delay_alu();
     }
-    let mut wg = Wg::new(&mut b)?;
+    if spec.arch == crate::Arch::Gfx1200 {
+        emit_with::<Gfx1200>(b, &g, spec)
+    } else {
+        emit_with::<Gfx1201>(b, &g, spec)
+    }
+}
+fn emit_with<T: Rdna4Target>(mut b: Builder, g: &Gen, spec: Spec) -> Result<Emitted, String> {
+    let mut wg = Wg::<T>::new(&mut b)?;
     if spec.tune.ring == RingDepth::Three {
         // Validate refused `SetNr`: no epilogue reads the rings.
         let lds = g.declare_lds3(&mut wg)?;
@@ -714,7 +724,7 @@ pub fn emit_module(arch: crate::Arch) -> Result<(Vec<Emitted>, String, ModulePro
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let (text, proof) = module(&emitted, Spec::module())?;
+    let (text, proof) = module(&emitted, &Spec::module_for(arch))?;
     Ok((emitted, text, proof))
 }
 

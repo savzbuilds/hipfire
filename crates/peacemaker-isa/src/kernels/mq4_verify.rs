@@ -178,7 +178,7 @@ impl Spec {
         format!("mq4_verify_pm_{}", arch.name())
     }
     pub fn validate(&self) -> R {
-        if self.arch != Arch::Gfx1201 {
+        if !matches!(self.arch, Arch::Gfx1201 | Arch::Gfx1200) {
             return Err("mq4_verify builder is exact-gfx1201 only".into());
         }
         if !Self::BT.contains(&self.bt) {
@@ -1444,7 +1444,7 @@ fn epilogue(b: &mut Builder, spec: &Spec, l: &Lay) -> R {
     }
     b.release_store_sources()?;
     b.label(&lbl(spec, "end"))?;
-    b.control(Sop::End.encode(Arch::Gfx1201)?)
+    b.control(Sop::End.encode(b.spec.arch)?)
 }
 
 /// Local labels, qualified by entry so all sixteen share one module.

@@ -213,7 +213,7 @@ impl Spec {
         format!("mq4_fp8_verify_pm_{}", arch.name())
     }
     pub fn validate(&self) -> R {
-        if self.arch != Arch::Gfx1201 {
+        if !matches!(self.arch, Arch::Gfx1201 | Arch::Gfx1200) {
             return Err("mq4_fp8_verify builder is exact-gfx1201 only".into());
         }
         if !Self::TILES.contains(&(self.bt, self.waves)) {
@@ -1221,7 +1221,7 @@ pub(crate) fn epilogue(b: &mut Builder, spec: &Spec, e: &Epi) -> R {
     }
     b.release_store_sources()?;
     b.label(&lbl(spec, "end"))?;
-    b.control(Sop::End.encode(Arch::Gfx1201)?)
+    b.control(Sop::End.encode(b.spec.arch)?)
 }
 
 fn kernargs(spec: &Spec) -> KernargLayout {

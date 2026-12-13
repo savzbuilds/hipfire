@@ -315,7 +315,7 @@ fn s_add_i32(a: Arch) -> &'static str {
 
 /// The builder-emitted twin (gfx1201, gfx1151, gfx1100; every other target refused).
 pub fn emit(arch: Arch) -> Result<Emitted, String> {
-    if !matches!(arch, Arch::Gfx1201 | Arch::Gfx1151 | Arch::Gfx1100) {
+    if !matches!(arch, Arch::Gfx1201 | Arch::Gfx1200 | Arch::Gfx1151 | Arch::Gfx1100) {
         return Err(format!(
             "legacy_mq4 down t8: built for gfx1201/gfx1151/gfx1100 only, not {}",
             arch.name()

@@ -26,7 +26,7 @@
 //!   `out = fma(s, cos, +-RN(s_partner * sin))`, minus for the low half (`v_mul` then `v_fma`,
 //!   exactly `v_mul_f32` + `v_fmac_f32` of the hipcc kernel).
 //!   The accumulators then go through the unchanged F32 store loop.
-use super::{epilogue, spec, Gen, Lds, Raster, Wg, Wv, END, EPI};
+use super::{Rdna4Target, epilogue, spec, Gen, Lds, Raster, Wg, Wv, END, EPI};
 use crate::kernels::common::{bload, lit, op, s, smem, sop, v, vr, SRD_WORD3};
 use crate::{
     insn::{Instruction, MemoryClass},
@@ -157,7 +157,7 @@ fn acc(g: &Gen, nb: usize, rg: usize, c: usize) -> u8 {
     g.acc + (8 * (nb * 2 + rg) + 4 * c) as u8
 }
 
-pub(crate) fn emit(wg: &mut Wg, g: &Gen, lds: Lds) -> Result<(), String> {
+pub(crate) fn emit<T: Rdna4Target>(wg: &mut Wg<T>, g: &Gen, lds: Lds) -> Result<(), String> {
     let (ra, rw, rd, rs) = lds;
     wg.label(EPI)?;
     // Below the K-loop's priority 1: co-resident K-loops issue first.
@@ -195,8 +195,8 @@ pub(crate) fn emit(wg: &mut Wg, g: &Gen, lds: Lds) -> Result<(), String> {
 }
 
 /// Scalar compare of `wave >> shift` or `wave` against `imm`, as a wave-uniform condition.
-fn wave_is(
-    wg: &mut Wg,
+fn wave_is<T: Rdna4Target>(
+    wg: &mut Wg<T>,
     g: &Gen,
     shift: u32,
     cmp: &str,
@@ -221,8 +221,8 @@ fn wave_is(
     ))
 }
 
-fn fused(
-    wg: &mut Wg,
+fn fused<T: Rdna4Target>(
+    wg: &mut Wg<T>,
     g: &Gen,
     e: &epilogue::Epilogue,
     mut region: LdsRegion<NrRegion, Free>,
@@ -610,8 +610,8 @@ fn prelude(b: &mut Builder, g: &Gen, e: &epilogue::Epilogue) -> Result<(), Strin
 
 /// Batch `k` (four registers' worth: pool offsets `16 * (k % 2) + 4 * j`) of the chain's 16
 /// staged b128 reads of this lane's token row.
-fn chain_loads(
-    w: &mut Wv,
+fn chain_loads<T: Rdna4Target>(
+    w: &mut Wv<T>,
     published: &LdsRegion<NrRegion, Published>,
     k: usize,
 ) -> Result<(), String> {

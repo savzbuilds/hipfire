@@ -43,6 +43,7 @@ pub struct Module {
     pub name: &'static str,
     pub symbols: &'static [&'static str],
     pub build: fn() -> Result<Vec<Emitted>, String>,
+    pub build_arch: fn(crate::Arch) -> Result<Vec<Emitted>, String>,
 }
 
 /// Every PM decode module: the five W1 twins in PLAN W1 order, then new
@@ -52,41 +53,49 @@ pub const MODULES: [Module; 8] = [
         name: "fused_gate_up_hfq4g256_mq4v2",
         symbols: &["fused_gate_up_mq4g256v2"],
         build: fused_gate_up_hfq4g256_mq4v2::build_gfx1201,
+        build_arch: fused_gate_up_hfq4g256_mq4v2::build,
     },
     Module {
         name: "gemv_hfq4g256_residual_mq4v2",
         symbols: &["gemv_mq4g256v2_residual"],
         build: gemv_hfq4g256_residual_mq4v2::build_gfx1201,
+        build_arch: gemv_hfq4g256_residual_mq4v2::build,
     },
     Module {
         name: "fused_qkvza_hfq4g256_mq4v2",
         symbols: &["fused_qkvza_mq4g256v2"],
         build: fused_qkvza_hfq4g256_mq4v2::build_gfx1201,
+        build_arch: fused_qkvza_hfq4g256_mq4v2::build,
     },
     Module {
         name: "gemv_hfq4g256_multirow_default_mq4v2",
         symbols: &["gemv_mq4g256v2_multirow_r2"],
         build: gemv_hfq4g256_multirow_default_mq4v2::build_gfx1201,
+        build_arch: gemv_hfq4g256_multirow_default_mq4v2::build,
     },
     Module {
         name: "fused_qkv_hfq4g256_mq4v2",
         symbols: &["fused_qkv_mq4g256v2"],
         build: fused_qkv_hfq4g256_mq4v2::build_gfx1201,
+        build_arch: fused_qkv_hfq4g256_mq4v2::build,
     },
     Module {
         name: "gemv_hfq4g256_residual_xbatch_mq4v2",
         symbols: &["gemv_mq4g256v2_residual_xbatch"],
         build: gemv_hfq4g256_residual_xbatch_mq4v2::build_gfx1201,
+        build_arch: gemv_hfq4g256_residual_xbatch_mq4v2::build,
     },
     Module {
         name: "gemv_hfq4g256_xbatch_mq4v2",
         symbols: &["gemv_mq4g256v2_xbatch_pm"],
         build: gemv_hfq4g256_xbatch_mq4v2::build_gfx1201,
+        build_arch: gemv_hfq4g256_xbatch_mq4v2::build,
     },
     Module {
         name: "gemm_hfq4g256_rows_pm",
         symbols: &["gemm_hfq4g256_rows_pm"],
         build: gemm_hfq4g256_rows_pm::build_gfx1201,
+        build_arch: gemm_hfq4g256_rows_pm::build,
     },
 ];
 
@@ -108,8 +117,14 @@ fn exported(e: &Emitted) -> Option<&str> {
 /// The exports must be exactly the module's frozen symbols, in order, built for
 /// exact gfx1201: a diagnostic region symbol never ships under a module name.
 pub fn emit_module(name: &str) -> Result<(Vec<Emitted>, String, ModuleProof), String> {
+    emit_module_arch(name, crate::Arch::Gfx1201)
+}
+pub fn emit_module_arch(name: &str, arch: crate::Arch) -> Result<(Vec<Emitted>, String, ModuleProof), String> {
+    if !arch.gfx12() {
+        return Err(format!("pm_decode_{name}: unsupported arch {}", arch.name()));
+    }
     let m = module(name)?;
-    let emitted = (m.build)().map_err(|e| format!("{name}: {e}"))?;
+    let emitted = (m.build_arch)(arch).map_err(|e| format!("{name}: {e}"))?;
     let got: Vec<&str> = emitted.iter().map(|e| exported(e).unwrap_or("")).collect();
     if got != m.symbols {
         return Err(format!(
@@ -119,12 +134,13 @@ pub fn emit_module(name: &str) -> Result<(Vec<Emitted>, String, ModuleProof), St
     }
     if let Some(e) = emitted
         .iter()
-        .find(|e| e.proof.arch != crate::Arch::Gfx1201)
+        .find(|e| e.proof.arch != arch)
     {
         return Err(format!(
-            "{name}: {} built for {:?}, not exact gfx1201",
+            "{name}: {} built for {:?}, not {}",
             exported(e).unwrap_or(""),
-            e.proof.arch
+            e.proof.arch,
+            arch.name()
         ));
     }
     let (text, proof) = super::iu4_gemm::module(&emitted, name)?;

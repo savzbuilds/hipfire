@@ -939,20 +939,20 @@ fn row_image(kernel: &str, epi: &str, arch: Arch) -> Result<Option<RowImage>, St
             RowImage::new("qwen4_lane_rows_pm_gfx1100".into())
         }
         "lane_rows_mq6_gfx1201" | "lane_rows_bf16_gfx1201" => {
-            if arch != Arch::Gfx1201 || epi != "all" {
+            if !arch.gfx12() || epi != "all" {
                 return Err(format!("{kernel} requires --arch gfx1201 --epi all"));
             }
             RowImage::new(if kernel == "lane_rows_mq6_gfx1201" {
-                kernels::lane_rows_mq6_gfx1201::MODULE.into()
+                kernels::lane_rows_mq6_gfx1201::module_for(arch)
             } else {
-                kernels::lane_rows_bf16_gfx1201::MODULE.into()
+                kernels::lane_rows_bf16_gfx1201::module_for(arch)
             })
         }
         "hc8_wmma_gfx1201" => {
-            if arch != Arch::Gfx1201 || !matches!(epi, "all" | "priority") {
+            if !arch.gfx12() || !matches!(epi, "all" | "priority") {
                 return Err("hc8_wmma_gfx1201 requires --arch gfx1201 --epi all|priority".into());
             }
-            RowImage::new(kernels::hc8_wmma_gfx1201::MODULE.into())
+            RowImage::new(kernels::hc8_wmma_gfx1201::module_for(arch))
         }
         "mq4_rows_x4" => RowImage::new(kernels::mq4_rows_x4::Spec::module(arch)),
         "qwen4_bf16_rows_wide" => RowImage::new(kernels::qwen4_bf16_rows_wide::module(arch)),
@@ -1056,15 +1056,15 @@ fn row_image(kernel: &str, epi: &str, arch: Arch) -> Result<Option<RowImage>, St
         "lane_rows_mq6_gfx1201" => {
             use kernels::lane_rows_mq6_gfx1201 as k;
             for (spec, grid) in k::SPECS.into_iter().zip(k::GRID_RULE) {
-                image.push(k::emit(spec)?, [grid, "1", "1"], rows(spec.cap), empty())?;
+                image.push(k::emit_arch(spec, arch)?, [grid, "1", "1"], rows(spec.cap), empty())?;
             }
             for x4 in [false, true] {
                 image.push(
-                    k::emit_rowtiles(k::Spec {
+                    k::emit_rowtiles_arch(k::Spec {
                         x4,
                         cap: 8,
                         wg8: true,
-                    })?,
+                    }, arch)?,
                     [
                         if x4 {
                             "sum ceil(max(Mi,0)/8)"
@@ -1082,15 +1082,15 @@ fn row_image(kernel: &str, epi: &str, arch: Arch) -> Result<Option<RowImage>, St
         "lane_rows_bf16_gfx1201" => {
             use kernels::lane_rows_bf16_gfx1201 as k;
             for (entry, grid) in k::ENTRIES.into_iter().zip(k::GRID_RULE) {
-                image.push(k::build(entry)?, [grid, "1", "1"], rows(entry.cap), empty())?;
+                image.push(k::build_arch(entry, arch)?, [grid, "1", "1"], rows(entry.cap), empty())?;
             }
             for hc in [false, true] {
                 image.push(
-                    k::build_rowtiles(k::Entry {
+                    k::build_rowtiles_arch(k::Entry {
                         hc,
                         wg8: false,
                         cap: 8,
-                    })?,
+                    }, arch)?,
                     [if hc { "M" } else { "sum max(Mi,0)" }, "ceil(R/8)", "1"],
                     rows(64),
                     empty(),
@@ -1104,7 +1104,7 @@ fn row_image(kernel: &str, epi: &str, arch: Arch) -> Result<Option<RowImage>, St
             } else {
                 k::all_geos()
             };
-            let (entries, _, _) = k::emit_geos(&geos)?;
+            let (entries, _, _) = k::emit_geos_arch(&geos, arch)?;
             for (g, e) in geos.iter().zip(entries) {
                 let grid = format!("M/{}", 16 * g.mw);
                 let contract = json!({
@@ -1123,7 +1123,7 @@ fn row_image(kernel: &str, epi: &str, arch: Arch) -> Result<Option<RowImage>, St
                 )?;
             }
             if epi == "all" {
-                for (out, e) in k::DEQUANT_OUTS.into_iter().zip(k::emit_dequants()?) {
+                for (out, e) in k::DEQUANT_OUTS.into_iter().zip(k::emit_dequants_arch(arch)?) {
                     let contract = json!({
                         "shape_domain": {
                             "M": "M % 16 == 0",
@@ -1140,7 +1140,7 @@ fn row_image(kernel: &str, epi: &str, arch: Arch) -> Result<Option<RowImage>, St
                     });
                     image.push(e, ["ceil(M*K/256)", "1", "1"], empty(), contract)?;
                 }
-                for (nt, e) in (1..=4u32).zip(k::emit_read_ups()?) {
+                for (nt, e) in (1..=4u32).zip(k::emit_read_ups_arch(arch)?) {
                     image.push(
                         e,
                         ["hidden/16", "1", "1"],
@@ -1712,10 +1712,10 @@ fn fp8_gemm(scale: &str, epi: &str, arch: Arch) -> Result<(String, Vec<u8>), Str
 /// A PM decode twin module (`kernels::pm_decode`): every frozen export of the
 /// HIP module combined into one code object source and proof.
 fn pm_decode(module: &str, arch: Arch) -> Result<(String, Vec<u8>), String> {
-    if arch != Arch::Gfx1201 {
-        return Err(format!("pm_decode_{module} is exact-gfx1201 only"));
+    if !arch.gfx12() {
+        return Err(format!("pm_decode_{module} is gfx12 only"));
     }
-    let (_, text, proof) = peacemaker_isa::kernels::pm_decode::emit_module(module)?;
+    let (_, text, proof) = peacemaker_isa::kernels::pm_decode::emit_module_arch(module, arch)?;
     Ok((
         text,
         serde_json::to_vec_pretty(&proof).map_err(|e| e.to_string())?,

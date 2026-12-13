@@ -15,7 +15,7 @@
 //! 8-byte slot `h ^ x` (`x = e` for activations, `x = sb` for weights) so a wave's 8x4-lane
 //! staging store hits every bank pair exactly twice. A K16 step is read as one `ds_load_b128`
 //! per pair.
-use super::{ds_offset, spec, Gen, MetaD, MetaS, PayA, PayW, Staged, Wv};
+use super::{Rdna4Target, ds_offset, spec, Gen, MetaD, MetaS, PayA, PayW, Staged, Wv};
 use crate::kernels::common::{lit, mem, op, s, sr, v, vr};
 use crate::{
     insn::{Instruction, MemoryClass},
@@ -299,8 +299,8 @@ pub(crate) fn store_w_insns(g: &Gen, slot: usize, r: usize) -> Result<[Instructi
 }
 
 /// The two decoded operands of round `r` to LDS slot `slot`.
-pub(crate) fn store_w_round<C: State, const D: usize>(
-    w: &mut Wv,
+pub(crate) fn store_w_round<T: Rdna4Target, C: State, const D: usize>(
+    w: &mut Wv<T>,
     g: &Gen,
     sw: Staged<PayW, C, D>,
     slot: usize,
@@ -337,8 +337,8 @@ pub(crate) fn store_a_insns(g: &Gen, slot: usize, sb: u32) -> Result<Vec<Instruc
 }
 
 /// The raw activation chunks of K32 half `sb` to LDS slot `slot`.
-pub(crate) fn store_a_half<C: State, const D: usize>(
-    w: &mut Wv,
+pub(crate) fn store_a_half<T: Rdna4Target, C: State, const D: usize>(
+    w: &mut Wv<T>,
     g: &Gen,
     mut sa: Staged<PayA, C, D>,
     slot: usize,
@@ -429,8 +429,8 @@ pub(crate) fn meta_store_insns(g: &Gen, plane: usize) -> Result<[Instruction; 2]
 /// `+512`; lane `tid` writes slot `tid >> 1` of plane `tid & 1`; on the 512-thread tiles the
 /// lanes past the shorter plane's extent store its words a second time, the same values). Rows past `M` and tokens past `N` read 0 through
 /// the descriptors.
-pub(crate) fn publish_meta<C: State>(
-    w: &mut Wv,
+pub(crate) fn publish_meta<T: Rdna4Target, C: State>(
+    w: &mut Wv<T>,
     g: &Gen,
     rd: peacemaker_author::Ring<MetaD, C, peacemaker_author::Free>,
     rs: peacemaker_author::Ring<MetaS, C, peacemaker_author::Free>,

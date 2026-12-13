@@ -117,7 +117,7 @@ impl Spec {
         format!("mq4_rows_x4_pm_{}", arch.name())
     }
     pub fn validate(&self) -> R {
-        if !matches!(self.arch, Arch::Gfx1151 | Arch::Gfx1201) {
+        if !matches!(self.arch, Arch::Gfx1151 | Arch::Gfx1201 | Arch::Gfx1200) {
             return Err("mq4_rows_x4 builder is exact-gfx1151 / gfx1201 only".into());
         }
         Ok(())

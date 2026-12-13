@@ -262,7 +262,7 @@ fn plan() -> Result<RegPlan, String> {
 
 /// Emit the rows8 twin for one supported arch (gfx1201/gfx1151, else error).
 pub fn emit(arch: Arch) -> Result<Emitted, String> {
-    if !matches!(arch, Arch::Gfx1201 | Arch::Gfx1151) {
+    if !matches!(arch, Arch::Gfx1201 | Arch::Gfx1200 | Arch::Gfx1151) {
         return Err(format!(
             "legacy_mq4_rowtiles gate_up: no native AR recipe for {}, refusing generic math",
             arch.name()

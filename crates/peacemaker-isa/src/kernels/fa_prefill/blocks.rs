@@ -99,12 +99,11 @@ impl Gen {
             kernel_id: (if self.fp8() { KERNEL_ID_FP8 } else { KERNEL_ID }).into(),
             variant: "direct".into(),
             arch: self.arch,
-            symbol: (if self.fp8() {
-                SYMBOL_FP8_DIRECT
+            symbol: if self.fp8() {
+                super::symbol_fp8_direct_for(self.arch)
             } else {
-                SYMBOL_DIRECT
-            })
-            .into(),
+                super::symbol_direct_for(self.arch)
+            },
             kernargs,
             user_sgpr_count: 2,
             system_sgpr_workgroup_id_y: true,
@@ -133,7 +132,7 @@ impl Gen {
             kernel_id: KERNEL_ID.into(),
             variant: "preconvert".into(),
             arch: self.arch,
-            symbol: SYMBOL_PRECONVERT.into(),
+            symbol: super::symbol_preconvert_for(self.arch),
             kernargs,
             user_sgpr_count: 2,
             system_sgpr_workgroup_id_y: false,

@@ -59,13 +59,13 @@ pub struct Spec {
 impl Spec {
     pub const ALL: [u8; 3] = [4, 8, 16];
     pub fn symbol(&self) -> String {
-        format!("qwen4_mq6_x4_pm_gfx1201_w{}", self.wr)
+        format!("qwen4_mq6_x4_pm_{}_w{}", self.arch.name(), self.wr)
     }
     pub fn module(arch: Arch) -> String {
         format!("qwen4_mq6_x4_pm_{}", arch.name())
     }
     pub fn validate(&self) -> R {
-        if self.arch != Arch::Gfx1201 {
+        if !matches!(self.arch, Arch::Gfx1201 | Arch::Gfx1200) {
             return Err("qwen4_mq6_x4 builder is exact-gfx1201 only".into());
         }
         if !Self::ALL.contains(&self.wr) {
@@ -1134,7 +1134,7 @@ fn epilogue(b: &mut Builder, spec: &Spec) -> R {
     }
     b.label(&lbl(spec, "end"))?;
     b.release_store_sources()?;
-    b.control(Sop::End.encode(Arch::Gfx1201)?)
+    b.control(Sop::End.encode(b.spec.arch)?)
 }
 
 /// Tile t: token + 16t, Y offset + t*16*M*4 in v[RINGB+t] (the B ring is

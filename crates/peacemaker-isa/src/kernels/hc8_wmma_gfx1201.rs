@@ -69,10 +69,12 @@ use crate::plan::Access;
 use crate::reg::{Kind, Live};
 use crate::{Arch, Builder, Emitted, KernargLayout, KernelSpec, RegPlan};
 pub use dequant::{
-    emit_dequant, emit_dequants, DequantOut, DEQUANT_BLOCK, DEQUANT_KERNARG_BYTES, DEQUANT_OUTS,
+    emit_dequant, emit_dequants, emit_dequants_arch, DequantOut, DEQUANT_BLOCK,
+    DEQUANT_KERNARG_BYTES, DEQUANT_OUTS,
 };
 pub use read_up::{
-    emit_read_up, emit_read_ups, read_up_symbol, READ_UP_BLOCK, READ_UP_KERNARG_BYTES,
+    emit_read_up, emit_read_ups, emit_read_ups_arch, read_up_symbol, READ_UP_BLOCK,
+    READ_UP_KERNARG_BYTES,
 };
 
 type R = Result<(), String>;
@@ -108,6 +110,7 @@ impl Schedule {
 
 /// Module name; the embedded image is `kernels/hc8_wmma_pm_gfx1201.hxaco`.
 pub const MODULE: &str = "hc8_wmma_pm_gfx1201";
+pub fn module_for(arch: Arch) -> String { format!("hc8_wmma_pm_{}", arch.name()) }
 
 /// Weight element format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1113,7 +1116,8 @@ fn epilogue(b: &mut Builder, g: &Geo, l: &Lay, slot: Option<usize>, end: &str) -
     b.wait_all()
 }
 
-fn emit_geo(g: &Geo) -> Result<Emitted, String> {
+fn emit_geo(g: &Geo) -> Result<Emitted, String> { emit_geo_arch(g, Arch::Gfx1201) }
+fn emit_geo_arch(g: &Geo, arch: Arch) -> Result<Emitted, String> {
     g.validate()?;
     let l = Lay::new(g)?;
     let kernargs = KernargLayout::new(48)
@@ -1128,7 +1132,7 @@ fn emit_geo(g: &Geo) -> Result<Emitted, String> {
     let spec = KernelSpec {
         kernel_id: "hc8_wmma".into(),
         variant: g.symbol().strip_prefix("hc8_gemm_").unwrap_or("").into(),
-        arch: Arch::Gfx1201,
+        arch,
         symbol: g.symbol(),
         kernargs,
         user_sgpr_count: 2,
@@ -1165,42 +1169,57 @@ fn exported(e: &Emitted) -> Option<&str> {
 }
 
 /// Link `emitted` (each already checked against `symbols`) into one module source and proof.
-fn link(
+fn link_arch(
     emitted: Vec<Emitted>,
     symbols: &[String],
+    arch: Arch,
 ) -> Result<(Vec<Emitted>, String, ModuleProof), String> {
+    let mod_name = module_for(arch);
     for (sym, e) in symbols.iter().zip(&emitted) {
         if exported(e) != Some(sym.as_str()) {
             return Err(format!(
-                "{MODULE}: builder exported {:?}, expected {sym}",
+                "{mod_name}: builder exported {:?}, expected {sym}",
                 exported(e)
             ));
         }
-        if e.proof.arch != Arch::Gfx1201 {
-            return Err(format!("{MODULE}: {sym} not built for exact gfx1201"));
+        if e.proof.arch != arch {
+            return Err(format!("{mod_name}: {sym} not built for {}", arch.name()));
         }
     }
-    let (text, proof) = super::iu4_gemm::module(&emitted, MODULE)?;
+    let (text, proof) = super::iu4_gemm::module(&emitted, &mod_name)?;
     Ok((emitted, text, proof))
 }
 
-fn emit_gemms(geos: &[Geo]) -> Result<Vec<Emitted>, String> {
+pub fn emit_gemms_arch(geos: &[Geo], arch: Arch) -> Result<Vec<Emitted>, String> {
+    let mod_name = module_for(arch);
     geos.iter()
-        .map(|g| emit_geo(g).map_err(|e| format!("{MODULE}: {}: {e}", g.symbol())))
+        .map(|g| emit_geo_arch(g, arch).map_err(|e| format!("{mod_name}: {}: {e}", g.symbol())))
         .collect()
 }
 
 /// Build the given GEMM exports (no dequant entries) into one module source and proof.
 pub fn emit_geos(geos: &[Geo]) -> Result<(Vec<Emitted>, String, ModuleProof), String> {
+    emit_geos_arch(geos, Arch::Gfx1201)
+}
+pub fn emit_geos_arch(geos: &[Geo], arch: Arch) -> Result<(Vec<Emitted>, String, ModuleProof), String> {
+    if !arch.gfx12() {
+        return Err(format!("hc8_wmma: unsupported arch {}", arch.name()));
+    }
     let symbols: Vec<String> = geos.iter().map(Geo::symbol).collect();
-    link(emit_gemms(geos)?, &symbols)
+    link_arch(emit_gemms_arch(geos, arch)?, &symbols, arch)
 }
 
 /// Build every GEMM export, then dequant and fused read-up exports
 /// (86 exports, [`symbols`] order).
 pub fn emit_module() -> Result<(Vec<Emitted>, String, ModuleProof), String> {
-    let mut emitted = emit_gemms(&all_geos())?;
-    emitted.extend(emit_dequants()?);
-    emitted.extend(emit_read_ups()?);
-    link(emitted, &symbols())
+    emit_module_arch(Arch::Gfx1201)
+}
+pub fn emit_module_arch(arch: Arch) -> Result<(Vec<Emitted>, String, ModuleProof), String> {
+    if !arch.gfx12() {
+        return Err(format!("hc8_wmma: unsupported arch {}", arch.name()));
+    }
+    let mut emitted = emit_gemms_arch(&all_geos(), arch)?;
+    emitted.extend(dequant::emit_dequants_arch(arch)?);
+    emitted.extend(read_up::emit_read_ups_arch(arch)?);
+    link_arch(emitted, &symbols(), arch)
 }

@@ -60,6 +60,8 @@ type R = Result<(), String>;
 pub const KERNEL_ID: &str = "fa_qprep_pm";
 /// Module / cache key.
 pub const MODULE: &str = "fa_qprep_pm_gfx1201";
+pub fn module_for(arch: Arch) -> String { format!("fa_qprep_pm_{}", arch.name()) }
+pub fn symbol_for(arch: Arch) -> String { format!("attention_fa2_qprep_pm_{}", arch.name()) }
 /// The export symbol.
 pub const SYMBOL: &str = "attention_fa2_qprep_pm_gfx1201";
 /// Block size: four waves, one `(row, head)` each.
@@ -77,7 +79,7 @@ pub const BLOCKS_PER_ROW: u32 = 4;
 
 /// Exact spec admission: the same H16 / KV2 / D256 geometry as the incumbent twin (`fa_prefill`).
 fn admit(arch: Arch, spec: &FaPrefillSpec) -> R {
-    if arch != Arch::Gfx1201 {
+    if !matches!(arch, Arch::Gfx1201 | Arch::Gfx1200) {
         return Err("fa_qprep: built for gfx1201 only".into());
     }
     spec.validate()
@@ -478,7 +480,7 @@ pub fn emit(arch: Arch, spec: &FaPrefillSpec) -> Result<Emitted, String> {
         kernel_id: KERNEL_ID.into(),
         variant: "qprep".into(),
         arch,
-        symbol: SYMBOL.into(),
+        symbol: symbol_for(arch),
         kernargs,
         user_sgpr_count: 2,
         system_sgpr_workgroup_id_y: false,
@@ -493,7 +495,7 @@ pub fn emit(arch: Arch, spec: &FaPrefillSpec) -> Result<Emitted, String> {
     body(&mut b)?;
     b.wait_all()?;
     b.label(END)?;
-    b.control(Sop::End.encode(Arch::Gfx1201)?)?;
+    b.control(Sop::End.encode(arch)?)?;
     b.finish()
 }
 
@@ -504,7 +506,7 @@ pub fn emit_module(
 ) -> Result<(Vec<Emitted>, String, super::iu4_gemm::ModuleProof), String> {
     admit(arch, spec)?;
     let emitted = vec![emit(arch, spec)?];
-    let (text, proof) = super::iu4_gemm::module(&emitted, MODULE)?;
+    let (text, proof) = super::iu4_gemm::module(&emitted, &module_for(arch))?;
     Ok((emitted, text, proof))
 }
 

@@ -370,6 +370,9 @@ fn reduce_wave(b: &mut Builder) -> Result<(), String> {
 }
 
 pub fn build_gfx1201() -> Result<Vec<Emitted>, String> {
+    build(Arch::Gfx1201)
+}
+pub fn build(arch: Arch) -> Result<Vec<Emitted>, String> {
     let mut regs = RegPlan::new(80, 48)?;
     regs.add_range("workitem", Kind::V, 0, 1, Live::Whole)?;
     for base in 1..8 {
@@ -394,7 +397,7 @@ pub fn build_gfx1201() -> Result<Vec<Emitted>, String> {
         KernelSpec {
             kernel_id: MODULE.into(),
             variant: "four-stream-quad-ilp".into(),
-            arch: Arch::Gfx1201,
+            arch,
             symbol: "fused_qkv_mq4g256v2".into(),
             kernargs: kernargs(),
             user_sgpr_count: 2,
@@ -544,7 +547,7 @@ fn build_g0() -> Result<Vec<Emitted>, String> {
         KernelSpec {
             kernel_id: MODULE.into(),
             variant: "g0-single-group-lane-dot".into(),
-            arch: Arch::Gfx1201,
+            arch,
             symbol: G0_SYMBOL.into(),
             kernargs: kernargs(),
             user_sgpr_count: 2,

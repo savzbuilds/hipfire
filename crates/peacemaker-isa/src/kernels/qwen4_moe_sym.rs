@@ -180,7 +180,7 @@ pub struct Spec {
 /// (gfx1151 NT4; gfx1201 NT4 for VRAM-resident, NT8 for host-mapped experts).
 pub fn tile_widths(arch: Arch) -> &'static [u8] {
     match arch {
-        Arch::Gfx1201 => &[1, 4, 8],
+        Arch::Gfx1201 | Arch::Gfx1200 => &[1, 4, 8],
         _ => &[1, 4],
     }
 }
@@ -205,7 +205,7 @@ pub fn module_specs(arch: Arch) -> Vec<Spec> {
 pub fn module_specs_codec(arch: Arch, codec: WeightCodec) -> Vec<Spec> {
     if codec == WeightCodec::Mq4SymPlanar {
         // The shipped expert-run tiles of the exact gfx1201 route (no NT1 entry, no row repeats), both kinds.
-        return if arch == Arch::Gfx1201 {
+        return if matches!(arch, Arch::Gfx1201 | Arch::Gfx1200) {
             [4u8, 8]
                 .into_iter()
                 .flat_map(|nt| {
@@ -225,7 +225,7 @@ pub fn module_specs_codec(arch: Arch, codec: WeightCodec) -> Vec<Spec> {
     if matches!(codec, WeightCodec::Mq3I4 | WeightCodec::E8pI4) {
         let admitted = match codec {
             WeightCodec::Mq3I4 => matches!(arch, Arch::Gfx1151 | Arch::Gfx1201),
-            _ => arch == Arch::Gfx1201,
+            _ => matches!(arch, Arch::Gfx1201 | Arch::Gfx1200),
         };
         return if admitted {
             Kind::ALL
@@ -381,14 +381,14 @@ impl Spec {
             return Err("qwen4_moe_sym: the MQ3-I4 codec is built for the gfx1151 and gfx1201 NT1 entries only".into());
         }
         if self.codec == WeightCodec::E8pI4
-            && !(self.arch == Arch::Gfx1201 && self.nt == 1 && self.rr == 1)
+            && !(matches!(self.arch, Arch::Gfx1201 | Arch::Gfx1200) && self.nt == 1 && self.rr == 1)
         {
             return Err(
                 "qwen4_moe_sym: the E8P-I4 codec is built for the gfx1201 NT1 entries only".into(),
             );
         }
         if self.codec == WeightCodec::Mq4SymPlanar
-            && !(self.arch == Arch::Gfx1201 && matches!(self.nt, 4 | 8) && self.rr == 1)
+            && !(matches!(self.arch, Arch::Gfx1201 | Arch::Gfx1200) && matches!(self.nt, 4 | 8) && self.rr == 1)
         {
             return Err(
                 "qwen4_moe_sym: the planar MQ4 codec is built for the gfx1201 NT4/NT8 entries only"
@@ -1569,7 +1569,7 @@ fn epilogue(b: &mut Builder, g: &Gen) -> Result<(), String> {
 /// zeros through an out-of-range offset. `x_src_rows` is ignored (the plane stride is `m_total * 72`).
 pub fn emit_down_gp(spec: Spec) -> Result<Emitted, String> {
     spec.validate()?;
-    if spec.arch != Arch::Gfx1201
+    if !matches!(spec.arch, Arch::Gfx1201 | Arch::Gfx1200)
         || spec.kind != Kind::Down
         || !matches!(spec.codec, WeightCodec::Mq4Sym | WeightCodec::Mq4SymPlanar)
         || spec.rr != 1
@@ -1765,7 +1765,7 @@ pub fn emit_module_codec(
     arch: Arch,
     codec: WeightCodec,
 ) -> Result<(Vec<Emitted>, String, super::iu4_gemm::ModuleProof), String> {
-    if codec == WeightCodec::Mq4SymPlanar && arch != Arch::Gfx1201 {
+    if codec == WeightCodec::Mq4SymPlanar && !matches!(arch, Arch::Gfx1201 | Arch::Gfx1200) {
         return Err("qwen4_moe_sym: the planar MQ4 module is built for gfx1201 only".into());
     }
     let mut emitted = module_specs_codec(arch, codec)
@@ -1949,7 +1949,7 @@ mod nt {
         /// gathers aligned. Every other entry, and every experimental or streamed schedule,
         /// has no barrier in its K loop.
         fn epoch_lock(&self) -> bool {
-            self.spec.arch == Arch::Gfx1201
+            matches!(self.spec.arch, Arch::Gfx1201 | Arch::Gfx1200)
                 && matches!(
                     self.spec.codec,
                     WeightCodec::Mq4Sym | WeightCodec::Mq4SymPlanar
@@ -3964,7 +3964,7 @@ mod nt {
             /// same refusals as `emit` / `emit_down_gp`.
             pub fn new(spec: Spec, gp: bool) -> Result<Gen, String> {
                 spec.validate()?;
-                if spec.arch != Arch::Gfx1201
+                if !matches!(spec.arch, Arch::Gfx1201 | Arch::Gfx1200)
                     || spec.codec != WeightCodec::Mq4Sym
                     || spec.rr != 1
                     || !matches!(spec.nt, 4 | 8)

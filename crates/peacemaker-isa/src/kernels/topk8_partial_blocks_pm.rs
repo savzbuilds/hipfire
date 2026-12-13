@@ -39,7 +39,7 @@ use crate::{
     reg::{Kind, Live, RegRef},
     Arch, Builder, Emitted, KernargLayout, KernelSpec, RegPlan,
 };
-use peacemaker_author::{ready, retire, Free, Gfx1201, LdsRegion, Target, Workgroup};
+use peacemaker_author::{ready, retire, Free, Gfx1200, Gfx1201, LdsRegion, Target, Workgroup};
 
 type Wg<'b, T> = Workgroup<'b, T, Builder>;
 type R = Result<(), String>;
@@ -146,9 +146,9 @@ const NEG_INF: &str = "0xff800000";
 const INT_MAX: &str = "0x7fffffff";
 
 pub fn emit(arch: Arch) -> Result<Emitted, String> {
-    if !matches!(arch, Arch::Gfx1201) {
+    if !matches!(arch, Arch::Gfx1200 | Arch::Gfx1201) {
         return Err(format!(
-            "topk8_partial_blocks_pm: built for gfx1201 only, not {}",
+            "topk8_partial_blocks_pm: built for gfx1200/gfx1201 only, not {}",
             arch.name()
         ));
     }
@@ -167,7 +167,11 @@ pub fn emit(arch: Arch) -> Result<Emitted, String> {
     };
     let mut b = Builder::new(kspec, plan()?);
     b.enable_delay_alu();
-    kernel(&mut Workgroup::<Gfx1201, Builder>::new(&mut b)?, arch)?;
+    match arch {
+        Arch::Gfx1200 => kernel(&mut Workgroup::<Gfx1200, Builder>::new(&mut b)?, arch)?,
+        Arch::Gfx1201 => kernel(&mut Workgroup::<Gfx1201, Builder>::new(&mut b)?, arch)?,
+        _ => unreachable!(),
+    }
     b.finish()
 }
 

@@ -172,6 +172,9 @@ impl Layout {
 }
 
 pub fn build_gfx1201() -> Result<Vec<Emitted>, String> {
+    build(Arch::Gfx1201)
+}
+pub fn build(arch: Arch) -> Result<Vec<Emitted>, String> {
     for nb in 1..=MAX_COLUMNS {
         let l = Layout::new(nb);
         if l.rows == 0 || l.rows % 2 != 0 || !l.spare_fits() || u16::from(l.end) > 256 {
@@ -237,7 +240,7 @@ pub fn build_gfx1201() -> Result<Vec<Emitted>, String> {
         KernelSpec {
             kernel_id: "gemv_hfq4g256_residual_xbatch_mq4v2".into(),
             variant: "exact_columns_stream_major".into(),
-            arch: Arch::Gfx1201,
+            arch,
             symbol: SYMBOL.into(),
             kernargs: KernargLayout::new(36)
                 .pointer_access("A", 0, crate::plan::Access::ReadOnly)

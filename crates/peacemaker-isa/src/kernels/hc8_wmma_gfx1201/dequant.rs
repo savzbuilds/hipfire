@@ -202,7 +202,8 @@ fn bfe(b: &mut Builder, dst: u8, off: u32, width: u32) -> R {
     )
 }
 
-fn emit_one(out: DequantOut) -> Result<Emitted, String> {
+fn emit_one(out: DequantOut) -> Result<Emitted, String> { emit_one_arch(out, Arch::Gfx1201) }
+fn emit_one_arch(out: DequantOut, arch: Arch) -> Result<Emitted, String> {
     let kernargs = KernargLayout::new(DEQUANT_KERNARG_BYTES)
         .pointer_access("q", 0, Access::ReadOnly)
         .pointer_access("s", 8, Access::ReadOnly)
@@ -216,7 +217,7 @@ fn emit_one(out: DequantOut) -> Result<Emitted, String> {
             .strip_prefix("hc8_dequant_")
             .unwrap_or("")
             .into(),
-        arch: Arch::Gfx1201,
+        arch,
         symbol: out.symbol().into(),
         kernargs,
         user_sgpr_count: 2,
@@ -379,5 +380,8 @@ pub fn emit_dequant(out: DequantOut) -> Result<Emitted, String> {
 
 /// Both dequant exports, in [`DEQUANT_OUTS`] order.
 pub fn emit_dequants() -> Result<Vec<Emitted>, String> {
-    DEQUANT_OUTS.into_iter().map(emit_dequant).collect()
+    emit_dequants_arch(Arch::Gfx1201)
+}
+pub fn emit_dequants_arch(arch: Arch) -> Result<Vec<Emitted>, String> {
+    DEQUANT_OUTS.into_iter().map(|out| emit_one_arch(out, arch).map_err(|e| format!("{}: {}: {e}", super::module_for(arch), out.symbol()))).collect()
 }

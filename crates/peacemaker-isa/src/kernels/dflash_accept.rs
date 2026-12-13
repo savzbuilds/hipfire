@@ -52,13 +52,13 @@ use crate::{
     Arch, Builder, Emitted, KernargLayout, KernelSpec, RegPlan,
 };
 use peacemaker_author::{
-    ready, End, Free, Gfx1201, LdsRegion, LoopExit, Published, Scc, Uniform, Wave, WgUniform,
+    ready, End, Free, Gfx1200, Gfx1201, LdsRegion, LoopExit, Published, Scc, Split, Target, Uniform, Wave, WgUniform,
     Workgroup,
 };
 use std::cell::Cell;
 
-type Wg<'b> = Workgroup<'b, Gfx1201, Builder>;
-type W<'a> = Wave<'a, Gfx1201, Builder>;
+type Wg<'b, T> = Workgroup<'b, T, Builder>;
+type W<'a, T> = Wave<'a, T, Builder>;
 type R = Result<(), String>;
 
 pub fn symbol(arch: Arch) -> String {
@@ -227,7 +227,7 @@ impl Gen {
 }
 
 pub fn emit(arch: Arch) -> Result<Emitted, String> {
-    if arch != Arch::Gfx1201 {
+    if !matches!(arch, Arch::Gfx1201 | Arch::Gfx1200) {
         return Err("dflash_accept: built for gfx1201 only".into());
     }
     let kernargs = KernargLayout::new(48)
@@ -254,7 +254,10 @@ pub fn emit(arch: Arch) -> Result<Emitted, String> {
     let mut b = Builder::new(kspec, plan()?);
     b.enable_delay_alu();
     let g = Gen::default();
-    kernel(&mut Workgroup::<Gfx1201, Builder>::new(&mut b)?, &g)?;
+    match arch {
+        Arch::Gfx1200 => kernel(&mut Workgroup::<Gfx1200, Builder>::new(&mut b)?, &g)?,
+        _ => kernel(&mut Workgroup::<Gfx1201, Builder>::new(&mut b)?, &g)?,
+    }
     b.finish()
 }
 
@@ -297,10 +300,10 @@ fn mand(b: &mut Builder, d: u8, x: u8, y: u8) -> R {
         &[m(x), m(y)],
     )
 }
-fn cmp_wg(wg: &mut Wg, text: String, uses: &[RegRef]) -> Result<WgUniform<Scc>, String> {
+fn cmp_wg<T: Target<Barrier = Split>>(wg: &mut Wg<T>, text: String, uses: &[RegRef]) -> Result<WgUniform<Scc>, String> {
     wg.scmp_wg_uniform(Instruction::new(text, vec![], uses.to_vec()))
 }
-fn cmp_w(w: &mut W, text: String, uses: &[RegRef]) -> Result<Uniform<Scc>, String> {
+fn cmp_w<T: Target>(w: &mut W<T>, text: String, uses: &[RegRef]) -> Result<Uniform<Scc>, String> {
     w.scmp(Instruction::new(text, vec![], uses.to_vec()))
 }
 fn ds_ld(text: String, dst: RegRef, addr: u8) -> Instruction {
@@ -418,7 +421,7 @@ fn rcp_rn(b: &mut Builder, dst: u8, den: u8, t: [u8; 5]) -> R {
 }
 
 // ---- kernel -----------------------------------------------------------------
-fn kernel(wg: &mut Wg, g: &Gen) -> R {
+fn kernel<T: Target<Barrier = Split>>(wg: &mut Wg<T>, g: &Gen) -> R {
     let minr = wg.lds::<Minr>("minr", MINR_BASE, MINR_BYTES)?;
     let segl = wg.lds::<Segl>("segl", SEGL_BASE, SEGL_BYTES)?;
     let base = wg.lds::<Base>("base", BASE_BASE, BASE_BYTES)?;
@@ -435,7 +438,7 @@ fn kernel(wg: &mut Wg, g: &Gen) -> R {
     finish(wg, g, &sp, &fp, end)
 }
 
-fn prologue(wg: &mut Wg) -> R {
+fn prologue<T: Target<Barrier = Split>>(wg: &mut Wg<T>) -> R {
     let b = wg.isa();
     smem(b, PROBS, 8, KARG, 0)?;
     smem(b, OUT, 4, KARG, 0x20)?;
@@ -589,7 +592,7 @@ fn prologue(wg: &mut Wg) -> R {
 }
 
 // ---- accept tests -----------------------------------------------------------
-fn accept(wg: &mut Wg, g: &Gen) -> R {
+fn accept<T: Target<Barrier = Split>>(wg: &mut Wg<T>, g: &Gen) -> R {
     let none = cmp_wg(wg, format!("s_cmp_eq_u32 s{LIM}, 0"), &[s(LIM)])?;
     wg.wg_skip_if(none, &g.lbl("acc_skip"), (), |wg, ()| {
         sop(wg.isa(), format!("s_mov_b32 s{TRIP}, 0"), &[TRIP], &[])?;
@@ -750,8 +753,8 @@ fn accept_trip(b: &mut Builder) -> R {
     )
 }
 
-fn publish_min(
-    wg: &mut Wg,
+fn publish_min<T: Target<Barrier = Split>>(
+    wg: &mut Wg<T>,
     minr: LdsRegion<Minr, Free>,
 ) -> Result<LdsRegion<Minr, Published>, String> {
     op(
@@ -771,7 +774,7 @@ fn publish_min(
 }
 
 /// `accept_len = first rejected row` (min of the eight wave words), `row`, `rejected`.
-fn resolve_row(wg: &mut Wg, mp: &LdsRegion<Minr, Published>) -> R {
+fn resolve_row<T: Target<Barrier = Split>>(wg: &mut Wg<T>, mp: &LdsRegion<Minr, Published>) -> R {
     for k in 0..4u32 {
         let dst = GV0 + 2 * k as u8;
         let off0 = if k == 0 {
@@ -829,7 +832,7 @@ fn resolve_row(wg: &mut Wg, mp: &LdsRegion<Minr, Published>) -> R {
 }
 
 // ---- row scalars, geometry, q cursor ----------------------------------------
-fn row_setup(wg: &mut Wg, g: &Gen) -> R {
+fn row_setup<T: Target<Barrier = Split>>(wg: &mut Wg<T>, g: &Gen) -> R {
     let b = wg.isa();
     // tau, z of the row.
     sop(b, format!("s_lshl_b32 s{T0}, s{ROW}, 2"), &[T0], &[ROW])?;
@@ -1137,7 +1140,7 @@ fn eff(b: &mut Builder, d: u8, p: u8, mk: u8) -> R {
 
 /// One chunk of `CHUNK` ids per lane: the loads are issued together, the
 /// elements are consumed strictly in ascending id order.
-fn chunk(w: &mut W, g: &Gen, mode: Mode) -> R {
+fn chunk<T: Target>(w: &mut W<T>, g: &Gen, mode: Mode) -> R {
     let b = w.isa();
     for j in 0..CHUNK {
         bload(b, 1, P + j as u8, OFF, SRD_ROW, 4 * j)?;
@@ -1166,7 +1169,7 @@ fn chunk(w: &mut W, g: &Gen, mode: Mode) -> R {
     )
 }
 
-fn element(w: &mut W, g: &Gen, mode: Mode, j: u8) -> R {
+fn element<T: Target>(w: &mut W<T>, g: &Gen, mode: Mode, j: u8) -> R {
     let p = P + j;
     let b = w.isa();
     op(
@@ -1336,7 +1339,7 @@ fn merge_slow(b: &mut Builder) -> R {
 }
 
 /// A workgroup loop over all chunks of the segment walk.
-fn chunk_loop(wg: &mut Wg, g: &Gen, head: &str, mode: Mode) -> R {
+fn chunk_loop<T: Target<Barrier = Split>>(wg: &mut Wg<T>, g: &Gen, head: &str, mode: Mode) -> R {
     wg.loop_carried(&g.lbl(head), (), |wg, ()| {
         chunk(wg, g, mode)?;
         let b = wg.isa();
@@ -1351,8 +1354,8 @@ fn chunk_loop(wg: &mut Wg, g: &Gen, head: &str, mode: Mode) -> R {
 }
 
 /// Pass 1: per-lane segment sum of the positive summands and last positive id.
-fn pass_one(
-    wg: &mut Wg,
+fn pass_one<T: Target<Barrier = Split>>(
+    wg: &mut Wg<T>,
     g: &Gen,
     segl: LdsRegion<Segl, Free>,
 ) -> Result<LdsRegion<Segl, Published>, String> {
@@ -1382,7 +1385,7 @@ fn pass_one(
 
 /// Broadcast `count` (a multiple of 4) consecutive words at `base_off` into
 /// `dst..dst+count`: every lane reads the same words.
-fn bcast_load<X>(w: &mut W, r: &LdsRegion<X, Published>, dst: u8, base_off: u32, count: u8) -> R {
+fn bcast_load<T: Target, X>(w: &mut W<T>, r: &LdsRegion<X, Published>, dst: u8, base_off: u32, count: u8) -> R {
     for q in 0..count / 4 {
         let d = dst + 4 * q;
         w.ds_load(
@@ -1404,8 +1407,8 @@ fn bcast_load<X>(w: &mut W, r: &LdsRegion<X, Published>, dst: u8, base_off: u32,
 // ---- chain, decision ---------------------------------------------------------
 /// Wave 0 chains the 256 segment sums in segment order (the oracle's
 /// `base[t + 1] = base[t] + seg[t]`), then derives `us` and the code.
-fn chain(
-    wg: &mut Wg,
+fn chain<T: Target<Barrier = Split>>(
+    wg: &mut Wg<T>,
     g: &Gen,
     sp: &LdsRegion<Segl, Published>,
     base: LdsRegion<Base, Free>,
@@ -1517,8 +1520,8 @@ fn chain(
 }
 
 /// Every lane's claim of the CDF point (or its segment argmax on code 1).
-fn resolve(
-    wg: &mut Wg,
+fn resolve<T: Target<Barrier = Split>>(
+    wg: &mut Wg<T>,
     g: &Gen,
     bp: &LdsRegion<Base, Published>,
     fin: LdsRegion<Fin, Free>,
@@ -1624,7 +1627,7 @@ fn resolve(
     Ok(fp)
 }
 
-fn walk_body(w: &mut W, x: &LoopExit<Builder>, g: &Gen) -> R {
+fn walk_body<T: Target>(w: &mut W<T>, x: &LoopExit<Builder>, g: &Gen) -> R {
     chunk(w, g, Mode::Walk)?;
     let b = w.isa();
     // Lanes that found their id leave; the walk ends when none is left or the segment is done.
@@ -1651,15 +1654,15 @@ fn walk_body(w: &mut W, x: &LoopExit<Builder>, g: &Gen) -> R {
 }
 
 // ---- decision words -----------------------------------------------------------
-fn finish(
-    wg: &mut Wg,
+fn finish<T: Target<Barrier = Split>>(
+    wg: &mut Wg<T>,
     g: &Gen,
     sp: &LdsRegion<Segl, Published>,
     fp: &LdsRegion<Fin, Published>,
     end: End,
 ) -> R {
     {
-        let w: &mut W = &mut **wg;
+        let w: &mut W<T> = &mut **wg;
         let is_w0 = cmp_w(w, format!("s_cmp_eq_u32 s{WAVE}, 0"), &[s(WAVE)])?;
         w.exit_unless(is_w0, &end)?;
     }

@@ -358,10 +358,14 @@ impl Spec {
     pub fn module() -> &'static str {
         "gemm_mq6g256v2_mmq_i8_pm_gfx1201"
     }
+    pub fn module_for(arch: Arch) -> String {
+        format!("gemm_mq6g256v2_mmq_i8_pm_{}", arch.name())
+    }
     pub fn symbol(self) -> String {
         let base = format!(
-            "gemm_mq6g256v2_mmq_i8_pm_{}_gfx1201{}",
+            "gemm_mq6g256v2_mmq_i8_pm_{}_{}{}",
             self.epi.name(),
+            self.arch.name(),
             self.tile.symbol_suffix()
         );
         match self.raster {
@@ -411,7 +415,7 @@ impl Spec {
     /// LDS and a second raw prefetch set in VGPRs ([`ring3_budget`]): it is refused where either
     /// does not fit, and for the epilogue that reuses LDS after the K-loop (`SetNr`).
     pub fn validate(self) -> Result<(), String> {
-        if self.arch != Arch::Gfx1201 {
+        if !matches!(self.arch, Arch::Gfx1201 | Arch::Gfx1200) {
             return Err("mq6_i8_gemm targets gfx1201 only".into());
         }
         if self.epi == Epi::SetNr && self.tile != Tile::T256x128 {

@@ -77,6 +77,7 @@ type R = Result<(), String>;
 
 /// Module name; the committed image is `kernels/lane_rows_mq6_pm_gfx1201.hxaco`.
 pub const MODULE: &str = "lane_rows_mq6_pm_gfx1201";
+pub fn module_for(arch: Arch) -> String { format!("lane_rows_mq6_pm_{}", arch.name()) }
 
 /// The exports, in module order: S1 single, S1 x4, then S2 single, S2 x4.
 pub const SYMBOLS: [&str; 10] = [
@@ -882,15 +883,16 @@ fn plan_items(nb: u8, js: &[u8]) -> Vec<Item> {
 }
 
 /// S1 export: block 32, one output per wave.
-fn emit_rows(spec: Spec) -> Result<Emitted, String> {
+fn emit_rows(spec: Spec) -> Result<Emitted, String> { emit_rows_arch(spec, Arch::Gfx1201) }
+fn emit_rows_arch(spec: Spec, arch: Arch) -> Result<Emitted, String> {
     let lay = Lay::new(spec.cap);
     let tag = spec.tag();
     let mut b = Builder::new(
         KernelSpec {
             kernel_id: "lane_rows_mq6_gfx1201".into(),
             variant: spec.variant(),
-            arch: Arch::Gfx1201,
-            symbol: spec.symbol(),
+            arch,
+            symbol: format!("{}_{}", spec.symbol().strip_suffix("_gfx1201").unwrap(), arch.name()),
             kernargs: spec.kernargs(),
             user_sgpr_count: 2,
             system_sgpr_workgroup_id_y: false,
@@ -1377,11 +1379,14 @@ pub mod wg8 {
         format!(".L{tag}_s{st}_{name}")
     }
 
+    pub fn emit_arch(spec: Spec, arch: Arch) -> Result<Emitted, String> {
+        emit_impl(spec, false, arch)
+    }
     pub fn emit(spec: Spec) -> Result<Emitted, String> {
-        emit_impl(spec, false)
+        emit_impl(spec, false, Arch::Gfx1201)
     }
 
-    pub(super) fn emit_impl(spec: Spec, rowtiles: bool) -> Result<Emitted, String> {
+    pub(super) fn emit_impl(spec: Spec, rowtiles: bool, arch: Arch) -> Result<Emitted, String> {
         spec.validate()?;
         if !spec.wg8 {
             return Err("wg8::emit builds the wg8 entries only".into());
@@ -1399,15 +1404,18 @@ pub mod wg8 {
                 } else {
                     spec.variant()
                 },
-                arch: Arch::Gfx1201,
-                symbol: if rowtiles {
-                    if spec.x4 {
-                        "gemv_mq6g256v2_rows_x4_t8_pm_gfx1201".into()
+                arch,
+                symbol: {
+                    let base = if rowtiles {
+                        if spec.x4 {
+                            "gemv_mq6g256v2_rows_x4_t8_pm_gfx1201".to_owned()
+                        } else {
+                            "gemv_mq6g256v2_rows_t8_pm_gfx1201".to_owned()
+                        }
                     } else {
-                        "gemv_mq6g256v2_rows_t8_pm_gfx1201".into()
-                    }
-                } else {
-                    spec.symbol()
+                        spec.symbol()
+                    };
+                    format!("{}_{}", base.strip_suffix("_gfx1201").unwrap(), arch.name())
                 },
                 kernargs: spec.kernargs(),
                 user_sgpr_count: 2,
@@ -1985,11 +1993,14 @@ pub mod wg8 {
 // ------------------------------------------------------------------ module
 /// Build one export.
 pub fn emit(spec: Spec) -> Result<Emitted, String> {
+    emit_arch(spec, Arch::Gfx1201)
+}
+pub fn emit_arch(spec: Spec, arch: Arch) -> Result<Emitted, String> {
     spec.validate()?;
     if spec.wg8 {
-        wg8::emit(spec)
+        wg8::emit_arch(spec, arch)
     } else {
-        emit_rows(spec)
+        emit_rows_arch(spec, arch)
     }
 }
 
@@ -2000,10 +2011,13 @@ pub fn emit(spec: Spec) -> Result<Emitted, String> {
 /// This builder deliberately does not add exports to the narrow module table:
 /// image composition and registration are integration-owned.
 pub fn emit_rowtiles(spec: Spec) -> Result<Emitted, String> {
+    emit_rowtiles_arch(spec, Arch::Gfx1201)
+}
+pub fn emit_rowtiles_arch(spec: Spec, arch: Arch) -> Result<Emitted, String> {
     if spec.cap != 8 || !spec.wg8 {
         return Err("gfx1201 MQ6 rowtiles require cap=8 and wg8=true".into());
     }
-    wg8::emit_impl(spec, true)
+    wg8::emit_impl(spec, true, arch)
 }
 
 fn exported(e: &Emitted) -> Option<&str> {

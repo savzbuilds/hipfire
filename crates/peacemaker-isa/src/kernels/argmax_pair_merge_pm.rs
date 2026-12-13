@@ -29,7 +29,7 @@ use crate::{
     reg::{Kind, Live, RegRef},
     Arch, Builder, Emitted, KernargLayout, KernelSpec, RegPlan,
 };
-use peacemaker_author::{Gfx1201, Target, Workgroup};
+use peacemaker_author::{Gfx1200, Gfx1201, Target, Workgroup};
 
 type R = Result<(), String>;
 
@@ -109,9 +109,9 @@ fn plan() -> Result<RegPlan, String> {
 
 /// The builder-emitted kernel (gfx1201 only).
 pub fn emit(arch: Arch) -> Result<Emitted, String> {
-    if arch != Arch::Gfx1201 {
+    if !matches!(arch, Arch::Gfx1200 | Arch::Gfx1201) {
         return Err(format!(
-            "argmax_pair_merge_pm: built for gfx1201 only, not {}",
+            "argmax_pair_merge_pm: built for gfx1200/gfx1201 only, not {}",
             arch.name()
         ));
     }
@@ -130,7 +130,11 @@ pub fn emit(arch: Arch) -> Result<Emitted, String> {
     };
     let mut b = Builder::new(kspec, plan()?);
     b.enable_delay_alu();
-    kernel(&mut Workgroup::<Gfx1201, Builder>::new(&mut b)?, arch)?;
+    match arch {
+        Arch::Gfx1200 => kernel(&mut Workgroup::<Gfx1200, Builder>::new(&mut b)?, arch)?,
+        Arch::Gfx1201 => kernel(&mut Workgroup::<Gfx1201, Builder>::new(&mut b)?, arch)?,
+        _ => unreachable!(),
+    }
     b.finish()
 }
 

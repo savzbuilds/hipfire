@@ -20,7 +20,7 @@
 //!   dead registers, its `z'` in the decode scratch); B2 is signalled after the last LDS load and
 //!   waited at the block end, overlapping the fold's remaining packets. The block's last
 //!   instructions refill the scratch with the next block's WMMA seed.
-use super::{
+use super::{Rdna4Target, 
     blocks, fold, publish, spec, Gen, Lds, MetaD, MetaS, PayA, PayW, Staged, Wg, EPI, K_LOOP,
     K_LOOP_END,
 };
@@ -40,11 +40,11 @@ pub(crate) fn tail_label(h: usize) -> String {
     label(&format!("t{h}"))
 }
 
-pub(crate) fn trips_cmp(wg: &mut Wg, g: &Gen, cmp: &str) -> Result<WgUniform<Scc>, String> {
+pub(crate) fn trips_cmp<T: Rdna4Target>(wg: &mut Wg<T>, g: &Gen, cmp: &str) -> Result<WgUniform<Scc>, String> {
     wg.scmp_wg_uniform(blocks::trips_cmp_insn(g, cmp)?)
 }
 
-pub(crate) fn emit(wg: &mut Wg, g: &Gen, lds: Lds) -> Result<Lds, String> {
+pub(crate) fn emit<T: Rdna4Target>(wg: &mut Wg<T>, g: &Gen, lds: Lds) -> Result<Lds, String> {
     wg.label(super::K_BEGIN)?;
     // K == 256: no full trip; go straight to the peeled group.
     let no_trip = trips_cmp(wg, g, "s_cmp_eq_u32")?;
@@ -84,14 +84,14 @@ enum Pr<R: 'static, const D: usize = 2> {
     Taken,
 }
 impl<R: 'static, const D: usize> Pr<R, D> {
-    fn ds_load(&self, wg: &mut Wg, insn: Instruction) -> Result<(), String> {
+    fn ds_load<T: Rdna4Target>(&self, wg: &mut Wg<T>, insn: Instruction) -> Result<(), String> {
         match self {
             Self::Free(r) => wg.ds_load_cur(r, insn),
             Self::Stg((r, _)) => wg.ds_load_cur(r, insn),
             Self::Taken => Err("ring is taken".into()),
         }
     }
-    fn begin(&mut self, wg: &mut Wg) -> Result<usize, String> {
+    fn begin<T: Rdna4Target>(&mut self, wg: &mut Wg<T>) -> Result<usize, String> {
         match std::mem::replace(self, Self::Taken) {
             Self::Free(r) => {
                 let slot = r.next_index();
@@ -170,7 +170,7 @@ impl<const D: usize> Stage<D> {
     fn push_insns(&mut self, insns: Vec<Instruction>) {
         self.work.extend(insns.into_iter().map(Work::Insn));
     }
-    fn pump(&mut self, wg: &mut Wg, g: &Gen, n: usize) -> Result<(), String> {
+    fn pump<T: Rdna4Target>(&mut self, wg: &mut Wg<T>, g: &Gen, n: usize) -> Result<(), String> {
         for _ in 0..n {
             let Some(item) = self.work.pop_front() else {
                 return Ok(());
@@ -203,16 +203,16 @@ impl<const D: usize> Stage<D> {
         }
         Ok(())
     }
-    fn flush(&mut self, wg: &mut Wg, g: &Gen) -> Result<(), String> {
+    fn flush<T: Rdna4Target>(&mut self, wg: &mut Wg<T>, g: &Gen) -> Result<(), String> {
         let n = self.work.len();
         self.pump(wg, g, n)
     }
 
     /// `ds_load_b128` of one K16 step (`step` = `sb * 2 + e`) into fragment set `set` from slot
     /// `slot`: the weight row-group pair, then the two token-group pairs.
-    fn step_loads(
+    fn step_loads<T: Rdna4Target>(
         &self,
-        wg: &mut Wg,
+        wg: &mut Wg<T>,
         g: &Gen,
         slot: usize,
         step: u32,
@@ -226,9 +226,9 @@ impl<const D: usize> Stage<D> {
 
     /// Four K16 steps from `slot`; after the `n`-th WMMA (`n >= start`) `per` work units run, plus
     /// the units `hooks` places at fixed WMMAs.
-    fn phase(
+    fn phase<T: Rdna4Target>(
         &mut self,
-        wg: &mut Wg,
+        wg: &mut Wg<T>,
         g: &Gen,
         slot: usize,
         first: bool,
@@ -266,13 +266,13 @@ impl<const D: usize> Stage<D> {
 }
 
 /// The eight WMMAs of one K16 step on fragment set `set`; `after(wg, i)` runs after the `i`-th.
-fn mma_step(
-    wg: &mut Wg,
+fn mma_step<T: Rdna4Target>(
+    wg: &mut Wg<T>,
     g: &Gen,
     step: u32,
     set: usize,
     first: bool,
-    after: &mut dyn FnMut(&mut Wg, usize) -> Result<(), String>,
+    after: &mut dyn FnMut(&mut Wg<T>, usize) -> Result<(), String>,
 ) -> Result<(), String> {
     for i in 0..fold::BUNDLE_ORDER.len() {
         blocks::mma(wg.isa(), g, step, set, first, i)?;
@@ -282,8 +282,8 @@ fn mma_step(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn block_with(
-    wg: &mut Wg,
+fn block_with<T: Rdna4Target>(
+    wg: &mut Wg<T>,
     g: &Gen,
     tag: &str,
     h: usize,
@@ -465,8 +465,8 @@ fn block_with(
 /// With `b2`, B2 is signalled once the fold's LDS reads are issued (`after_signal` issues the
 /// fetch that overlaps the rendezvous) and waited at the block end; with `seed`, the next block's
 /// WMMA seed octet is refilled after row group 1's fold. Returns the four rings.
-fn fold_and_b2<const D: usize>(
-    wg: &mut Wg,
+fn fold_and_b2<T: Rdna4Target, const D: usize>(
+    wg: &mut Wg<T>,
     g: &Gen,
     st: &mut Stage<D>,
     h: usize,
@@ -480,7 +480,7 @@ fn fold_and_b2<const D: usize>(
     // Plane `h` addresses: token (d, float(s)) pairs via `msn` as the address temporary, rows' sc / z'
     // from `sc_addr`.
     blocks::fold_addr(wg.isa(), g, h)?;
-    let sz_load = |wg: &mut Wg, st: &Stage<D>, dst: u8, rel: u32| -> Result<(), String> {
+    let sz_load = |wg: &mut Wg<T>, st: &Stage<D>, dst: u8, rel: u32| -> Result<(), String> {
         st.s.ds_load(wg, blocks::fold_sz_load_insn(g, h, dst, rel)?)
     };
     for nb in 0..4usize {
@@ -495,7 +495,7 @@ fn fold_and_b2<const D: usize>(
     sz_load(wg, st, scratch, 64 + 512)?;
     sz_load(wg, st, scratch + 4, 64 + 512 + 16)?;
 
-    let frag = |wg: &mut Wg, nb: usize, rg: usize, sc: u8, zp: u8| -> Result<(), String> {
+    let frag = |wg: &mut Wg<T>, nb: usize, rg: usize, sc: u8, zp: u8| -> Result<(), String> {
         let b = wg.isa();
         blocks::emit_msn(b, g, nb)?;
         blocks::fold_fragment(b, g, nb * 2 + rg, sc, zp)

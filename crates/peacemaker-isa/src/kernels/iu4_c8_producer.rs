@@ -80,6 +80,7 @@ type R = Result<(), String>;
 pub const KERNEL_ID: &str = "iu4_c8_producer_pm";
 /// Module / cache key.
 pub const MODULE: &str = "iu4_c8_producer_pm_gfx1201";
+pub fn module_for(arch: Arch) -> String { format!("iu4_c8_producer_pm_{}", arch.name()) }
 /// Rotate export.
 pub const ROTATE_SYMBOL: &str = "iu4_c8_rotate_pm_gfx1201";
 /// RMSNorm + rotate export.
@@ -210,7 +211,7 @@ pub fn validate(export: Export, k: usize, rows: usize) -> Result<(), String> {
 }
 
 fn admit(arch: Arch) -> R {
-    if arch != Arch::Gfx1201 {
+    if !matches!(arch, Arch::Gfx1201 | Arch::Gfx1200) {
         return Err("iu4_c8_producer builder is exact-gfx1201 only".into());
     }
     Ok(())
@@ -1655,13 +1656,14 @@ pub mod blocks {
 
     /// One export: its launch contract and register plan.
     pub struct Gen {
+        arch: Arch,
         export: Export,
     }
 
     impl Gen {
         pub fn new(arch: Arch, export: Export) -> Result<Gen, String> {
             admit(arch)?;
-            Ok(Gen { export })
+            Ok(Gen { arch, export })
         }
         /// The export by its tag (`rotate`, `norm`, `sigmoid_rotate`, `norm_out`).
         pub fn by_tag(arch: Arch, tag: &str) -> Result<Gen, String> {
@@ -1704,8 +1706,8 @@ pub mod blocks {
             KernelSpec {
                 kernel_id: KERNEL_ID.into(),
                 variant: export.tag().into(),
-                arch: Arch::Gfx1201,
-                symbol: export.symbol().into(),
+                arch: self.arch,
+                symbol: format!("{}_{}", export.symbol().strip_suffix("_gfx1201").unwrap(), self.arch.name()),
                 kernargs,
                 user_sgpr_count: 2,
                 system_sgpr_workgroup_id_y: false,
@@ -1778,7 +1780,7 @@ pub fn emit_module(
         .into_iter()
         .map(|e| emit(arch, e))
         .collect::<Result<Vec<_>, _>>()?;
-    let (text, proof) = super::iu4_gemm::module(&emitted, MODULE)?;
+    let (text, proof) = super::iu4_gemm::module(&emitted, &module_for(arch))?;
     Ok((emitted, text, proof))
 }
 

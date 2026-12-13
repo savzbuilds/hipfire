@@ -57,7 +57,7 @@ use crate::{
     reg::{Kind, Live, RegRef},
     Arch, Builder, Emitted, KernargLayout, KernelSpec, RegPlan,
 };
-use peacemaker_author::{Gfx1100, Gfx1150, Gfx1151, Gfx1201, Scc, Target, WgUniform, Workgroup};
+use peacemaker_author::{Gfx1100, Gfx1150, Gfx1151, Gfx1200, Gfx1201, Scc, Target, WgUniform, Workgroup};
 
 type R = Result<(), String>;
 
@@ -192,7 +192,7 @@ fn plan(arch: Arch) -> Result<RegPlan, String> {
 pub fn emit(arch: Arch) -> Result<Emitted, String> {
     if !matches!(
         arch,
-        Arch::Gfx1100 | Arch::Gfx1151 | Arch::Gfx1150 | Arch::Gfx1201
+        Arch::Gfx1100 | Arch::Gfx1151 | Arch::Gfx1150 | Arch::Gfx1201 | Arch::Gfx1200
     ) {
         return Err(format!(
             "{KERNEL_ID}: built for gfx1100, gfx1151, gfx1150 and gfx1201 only, not {}",
@@ -218,6 +218,7 @@ pub fn emit(arch: Arch) -> Result<Emitted, String> {
         Arch::Gfx1100 => kernel(&mut Workgroup::<Gfx1100, Builder>::new(&mut b)?, arch)?,
         Arch::Gfx1151 => kernel(&mut Workgroup::<Gfx1151, Builder>::new(&mut b)?, arch)?,
         Arch::Gfx1150 => kernel(&mut Workgroup::<Gfx1150, Builder>::new(&mut b)?, arch)?,
+        Arch::Gfx1200 => kernel(&mut Workgroup::<Gfx1200, Builder>::new(&mut b)?, arch)?,
         _ => kernel(&mut Workgroup::<Gfx1201, Builder>::new(&mut b)?, arch)?,
     }
     b.finish()
@@ -605,7 +606,7 @@ fn plan_v2() -> Result<RegPlan, String> {
 
 /// The builder-emitted v2 kernel (gfx1201 only; every other target is refused before any builder exists).
 pub fn emit_v2(arch: Arch) -> Result<Emitted, String> {
-    if arch != Arch::Gfx1201 {
+    if !matches!(arch, Arch::Gfx1201 | Arch::Gfx1200) {
         return Err(format!(
             "{KERNEL_ID_V2}: built for gfx1201 only, not {}",
             arch.name()
@@ -626,7 +627,10 @@ pub fn emit_v2(arch: Arch) -> Result<Emitted, String> {
     };
     let mut b = Builder::new(kspec, plan_v2()?);
     b.enable_delay_alu();
-    kernel_v2(&mut Workgroup::<Gfx1201, Builder>::new(&mut b)?)?;
+    match arch {
+        Arch::Gfx1200 => kernel_v2(&mut Workgroup::<Gfx1200, Builder>::new(&mut b)?)?,
+        _ => kernel_v2(&mut Workgroup::<Gfx1201, Builder>::new(&mut b)?)?,
+    }
     b.finish()
 }
 
@@ -703,7 +707,7 @@ fn kernel_v2<T: Target>(wg: &mut Workgroup<'_, T, Builder>) -> R {
     let b = wg.isa();
     sop(
         b,
-        format!("{} s{T0}, s{KTOP}, -1", s_add_i32(Arch::Gfx1201)),
+        format!("{} s{T0}, s{KTOP}, -1", s_add_i32(b.spec.arch)),
         &[T0],
         &[KTOP],
     )?;
@@ -873,7 +877,7 @@ fn kernel_v2<T: Target>(wg: &mut Workgroup<'_, T, Builder>) -> R {
         add64_imm(b, WP, 4)?;
         sop(
             b,
-            format!("{} s{KLEFT}, s{KLEFT}, -1", s_add_i32(Arch::Gfx1201)),
+            format!("{} s{KLEFT}, s{KLEFT}, -1", s_add_i32(b.spec.arch)),
             &[KLEFT],
             &[KLEFT],
         )?;

@@ -13,11 +13,11 @@ const SYMBOL: &str = "fused_gate_up_mq4g256v2";
 #[cfg(all(test, feature = "toolchain"))]
 const G0_SYMBOL: &str = "fused_gate_up_mq4g256v2_g0";
 
-fn builder(symbol: &str) -> Result<Builder, String> {
+fn builder(symbol: &str, arch: Arch) -> Result<Builder, String> {
     let spec = KernelSpec {
         kernel_id: "fused_gate_up_hfq4g256_mq4v2".into(),
         variant: "gfx1201".into(),
-        arch: Arch::Gfx1201,
+        arch,
         symbol: symbol.into(),
         kernargs: KernargLayout::new(52)
             .pointer_access("A_gate", 0, Access::ReadOnly)
@@ -118,7 +118,7 @@ fn group_arithmetic(b: &mut Builder, accumulator: u8) -> Result<(), String> {
 /// G0 only: one 136-byte group and 256 input floats, producing all 32
 /// post-reduction lane values in y_gate. Lane zero is the one-group dot.
 fn build_region() -> Result<Emitted, String> {
-    let mut b = builder(G0_SYMBOL)?;
+    let mut b = builder(G0_SYMBOL, Arch::Gfx1201)?;
     smem(&mut b, 4, 2, 0, 0)?;
     smem(&mut b, 8, 4, 0, 16)?;
     op(&mut b, "v_lshlrev_b32_e32 v1, 2, v0", &[v(1)], &[v(0)])?;
@@ -241,7 +241,10 @@ fn reduce(b: &mut Builder) -> Result<(), String> {
 }
 
 pub fn build_gfx1201() -> Result<Vec<Emitted>, String> {
-    let mut b = builder(SYMBOL)?;
+    build(Arch::Gfx1201)
+}
+pub fn build(arch: Arch) -> Result<Vec<Emitted>, String> {
+    let mut b = builder(SYMBOL, arch)?;
     smem(&mut b, 4, 4, 0, 0)?;
     smem(&mut b, 8, 4, 0, 16)?;
     smem(&mut b, 16, 4, 0, 32)?;

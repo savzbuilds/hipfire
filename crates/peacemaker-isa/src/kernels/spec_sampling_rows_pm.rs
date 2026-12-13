@@ -55,7 +55,7 @@ use crate::{
     Arch, Builder, Emitted, KernargLayout, KernelSpec, RegPlan,
 };
 use peacemaker_author::{
-    ready, retire, End, Free, Gfx1151, Gfx1201, LdsRegion, Scc, Target, Uniform, Wave, WgUniform,
+    ready, retire, End, Free, Gfx1151, Gfx1200, Gfx1201, LdsRegion, Scc, Target, Uniform, Wave, WgUniform,
     Workgroup,
 };
 use std::cell::Cell;
@@ -241,7 +241,7 @@ impl Gen {
 }
 
 pub fn emit(arch: Arch) -> Result<Emitted, String> {
-    if !matches!(arch, Arch::Gfx1151 | Arch::Gfx1201) {
+    if !matches!(arch, Arch::Gfx1151 | Arch::Gfx1201 | Arch::Gfx1200) {
         return Err("spec_sampling_rows_pm: built for gfx1151 and gfx1201 only".into());
     }
     let kspec = KernelSpec {
@@ -262,6 +262,7 @@ pub fn emit(arch: Arch) -> Result<Emitted, String> {
     let g = Gen::default();
     match arch {
         Arch::Gfx1151 => kernel(&mut Workgroup::<Gfx1151, Builder>::new(&mut b)?, &g, arch)?,
+        Arch::Gfx1200 => kernel(&mut Workgroup::<Gfx1200, Builder>::new(&mut b)?, &g, arch)?,
         _ => kernel(&mut Workgroup::<Gfx1201, Builder>::new(&mut b)?, &g, arch)?,
     }
     b.finish()

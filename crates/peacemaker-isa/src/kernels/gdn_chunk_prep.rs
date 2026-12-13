@@ -60,6 +60,8 @@ type R = Result<(), String>;
 pub const KERNEL_ID: &str = "gdn_chunk_prep_pm";
 /// Module / cache key.
 pub const MODULE: &str = "gdn_chunk_prep_pm_gfx1201";
+pub fn module_for(arch: Arch) -> String { format!("gdn_chunk_prep_pm_{}", arch.name()) }
+pub fn symbol_for(arch: Arch) -> String { format!("gdn_chunk_prep_pm_{}", arch.name()) }
 /// The export symbol.
 pub const SYMBOL: &str = "gdn_chunk_prep_pm_gfx1201";
 /// Block size: eight waves.
@@ -121,7 +123,7 @@ pub fn validate(spec: &GdnChunkPrepSpec, rows: usize) -> Result<(), String> {
 }
 
 fn admit(arch: Arch, spec: &GdnChunkPrepSpec) -> R {
-    if arch != Arch::Gfx1201 {
+    if !matches!(arch, Arch::Gfx1201 | Arch::Gfx1200) {
         return Err("gdn_chunk_prep: built for gfx1201 only".into());
     }
     spec.validate()
@@ -1732,7 +1734,7 @@ pub fn emit(arch: Arch, spec: &GdnChunkPrepSpec) -> Result<Emitted, String> {
     blocks::epilogue(&mut b)?;
     b.wait_all()?;
     b.label(END)?;
-    b.control(Sop::End.encode(Arch::Gfx1201)?)?;
+    b.control(Sop::End.encode(b.spec.arch)?)?;
     b.finish()
 }
 
@@ -1777,7 +1779,7 @@ pub mod blocks {
                 kernel_id: KERNEL_ID.into(),
                 variant: "chunk_prep".into(),
                 arch: self.arch,
-                symbol: SYMBOL.into(),
+                symbol: symbol_for(self.arch),
                 kernargs,
                 user_sgpr_count: 2,
                 system_sgpr_workgroup_id_y: true,
@@ -1869,7 +1871,7 @@ pub fn emit_module(
 ) -> Result<(Vec<Emitted>, String, super::iu4_gemm::ModuleProof), String> {
     admit(arch, spec)?;
     let emitted = vec![emit(arch, spec)?];
-    let (text, proof) = super::iu4_gemm::module(&emitted, MODULE)?;
+    let (text, proof) = super::iu4_gemm::module(&emitted, &module_for(arch))?;
     Ok((emitted, text, proof))
 }
 

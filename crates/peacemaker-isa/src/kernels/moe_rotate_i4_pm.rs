@@ -72,7 +72,7 @@ impl Spec {
         format!("moe_rotate_i4_pm_{}", arch.name())
     }
     pub fn validate(&self) -> R {
-        if self.arch != Arch::Gfx1201 {
+        if !matches!(self.arch, Arch::Gfx1201 | Arch::Gfx1200) {
             return Err("moe_rotate_i4_pm builder is exact-gfx1201 only".into());
         }
         Ok(())

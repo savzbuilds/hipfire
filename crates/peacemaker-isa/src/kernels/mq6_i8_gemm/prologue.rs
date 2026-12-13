@@ -5,7 +5,7 @@
 //! Prologue: kernel arguments, CTA raster, buffer descriptors, hoisted lane offsets, block-0
 //! staging (decode, publish) and the first rendezvous. Workgroup ids on gfx1201 are `ttmp9` (x)
 //! and `ttmp7[15:0]` (y).
-use super::{publish, Gen, Lds, MetaD, MetaS, PayA, PayW, Raster, Tile, Wg};
+use super::{Rdna4Target, publish, Gen, Lds, MetaD, MetaS, PayA, PayW, Raster, Tile, Wg};
 use crate::kernels::common::{mem, op, s, sop, sr, v};
 use crate::{
     insn::{Instruction, MemoryClass},
@@ -778,7 +778,7 @@ pub(crate) fn zero_acc(b: &mut Builder, g: &Gen) -> Result<(), String> {
 
 /// Kernel arguments, CTA raster, out-of-range exits, scalars and hoisted lane offsets: everything
 /// before block 0's staging.
-pub(crate) fn pre(wg: &mut Wg, g: &Gen, end: &End) -> Result<(), String> {
+pub(crate) fn pre<T: Rdna4Target>(wg: &mut Wg<T>, g: &Gen, end: &End) -> Result<(), String> {
     front(wg.isa(), g)?;
     // Tiles past the problem exit (none for the host grid; kept for safety).
     let outside = wg.scmp_wg_uniform(outside_insn(g, 0)?)?;
@@ -789,8 +789,8 @@ pub(crate) fn pre(wg: &mut Wg, g: &Gen, end: &End) -> Result<(), String> {
     lanes(wg.isa(), g)
 }
 
-pub(crate) fn emit(
-    wg: &mut Wg,
+pub(crate) fn emit<T: Rdna4Target>(
+    wg: &mut Wg<T>,
     g: &Gen,
     end: &End,
     (ra, rw, rd, rs): (

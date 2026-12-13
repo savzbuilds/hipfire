@@ -7,7 +7,7 @@
 //! `tok_half*64 + nb*16 + m_lane`: two b128 stores for F32, or per 4-row quad one b64 store of
 //! packed BF16 (`isfinite(v) ? RNE : u >> 16`, `v = 0 + y`). EXEC selects quads with row < M
 //! (`M % 4 == 0`) and tokens < N.
-use super::{Epi, Gen, Raster, Wg, EPI};
+use super::{Rdna4Target, Epi, Gen, Raster, Wg, EPI};
 use crate::kernels::common::{lit, mem, op, s, sop, sr, v, vr};
 use crate::{
     insn::{Instruction, MemoryClass},
@@ -58,7 +58,7 @@ fn vop(
     )
 }
 
-pub(crate) fn emit(wg: &mut Wg, g: &Gen, _end: &End) -> Result<(), String> {
+pub(crate) fn emit<T: Rdna4Target>(wg: &mut Wg<T>, g: &Gen, _end: &End) -> Result<(), String> {
     wg.label(EPI)?;
     body(wg.isa(), g)
 }

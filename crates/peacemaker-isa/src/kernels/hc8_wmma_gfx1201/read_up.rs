@@ -648,7 +648,8 @@ fn epilogue(
 }
 
 /// Build the `nt`-column-tile read-up export.
-pub fn emit_read_up(nt: u32) -> Result<Emitted, String> {
+pub fn emit_read_up(nt: u32) -> Result<Emitted, String> { emit_read_up_arch(nt, Arch::Gfx1201) }
+pub fn emit_read_up_arch(nt: u32, arch: Arch) -> Result<Emitted, String> {
     if !(1..=4).contains(&nt) {
         return Err(format!("hc8_read_up: NT must be 1..=4, got {nt}"));
     }
@@ -673,7 +674,7 @@ pub fn emit_read_up(nt: u32) -> Result<Emitted, String> {
     let spec = KernelSpec {
         kernel_id: "hc8_read_up".into(),
         variant: format!("e4m3_n{nt}"),
-        arch: Arch::Gfx1201,
+        arch,
         symbol,
         kernargs,
         user_sgpr_count: 2,
@@ -718,9 +719,12 @@ pub fn emit_read_up(nt: u32) -> Result<Emitted, String> {
 
 /// All four exports, `n1..n4`, in [`read_up_symbol`] order.
 pub fn emit_read_ups() -> Result<Vec<Emitted>, String> {
+    emit_read_ups_arch(Arch::Gfx1201)
+}
+pub fn emit_read_ups_arch(arch: Arch) -> Result<Vec<Emitted>, String> {
     (1..=4)
         .map(|nt| {
-            emit_read_up(nt).map_err(|e| format!("{}: {}: {e}", super::MODULE, read_up_symbol(nt)))
+            emit_read_up_arch(nt, arch).map_err(|e| format!("{}: {}: {e}", super::module_for(arch), read_up_symbol(nt)))
         })
         .collect()
 }

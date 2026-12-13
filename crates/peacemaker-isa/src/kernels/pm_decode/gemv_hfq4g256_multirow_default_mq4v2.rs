@@ -11,6 +11,9 @@ const MODULE: &str = "gemv_hfq4g256_multirow_default_mq4v2";
 const G0_SYMBOL: &str = "gemv_mq4g256v2_multirow_r2_dog_g0";
 
 pub fn build_gfx1201() -> Result<Vec<Emitted>, String> {
+    build(Arch::Gfx1201)
+}
+pub fn build(arch: Arch) -> Result<Vec<Emitted>, String> {
     use crate::plan::Access::{ReadOnly, WriteOnly};
     use crate::reg::Kind;
     let mut regs = RegPlan::new(32, 24)?;
@@ -57,7 +60,7 @@ pub fn build_gfx1201() -> Result<Vec<Emitted>, String> {
     let spec = KernelSpec {
         kernel_id: MODULE.into(),
         variant: "multirow-r2-exact".into(),
-        arch: Arch::Gfx1201,
+        arch,
         symbol: "gemv_mq4g256v2_multirow_r2".into(),
         kernargs: KernargLayout::new(32)
             .pointer_access("A", 0, ReadOnly)

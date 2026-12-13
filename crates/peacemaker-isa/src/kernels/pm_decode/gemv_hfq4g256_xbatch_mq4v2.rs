@@ -105,6 +105,9 @@ const S_T0: u8 = 40;
 const S_T1: u8 = 41;
 const S_ROW0X4: u8 = 42;
 pub fn build_gfx1201() -> Result<Vec<Emitted>, String> {
+    build(Arch::Gfx1201)
+}
+pub fn build(arch: Arch) -> Result<Vec<Emitted>, String> {
     let mut regs = RegPlan::new(VGPRS, 48)?;
     for (name, base, width) in [
         ("kernarg", 0, 2),
@@ -168,7 +171,7 @@ pub fn build_gfx1201() -> Result<Vec<Emitted>, String> {
         KernelSpec {
             kernel_id: "gemv_hfq4g256_xbatch_mq4v2".into(),
             variant: "exact_columns_r4_b8".into(),
-            arch: Arch::Gfx1201,
+            arch,
             symbol: SYMBOL.into(),
             kernargs: KernargLayout::new(36)
                 .pointer_access("A", 0, crate::plan::Access::ReadOnly)

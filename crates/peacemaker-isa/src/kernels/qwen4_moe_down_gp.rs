@@ -68,7 +68,7 @@ pub fn emit_module_codec(
     arch: Arch,
     codec: WeightCodec,
 ) -> Result<(Vec<Emitted>, String, super::iu4_gemm::ModuleProof), String> {
-    if arch != Arch::Gfx1201 {
+    if !matches!(arch, Arch::Gfx1201 | Arch::Gfx1200) {
         return Err("qwen4_moe_down_gp: exact gfx1201 only".into());
     }
     if !matches!(codec, WeightCodec::Mq4Sym | WeightCodec::Mq4SymPlanar) {

@@ -18,6 +18,9 @@ use crate::{Arch, Builder, Emitted, KernargLayout, KernelSpec, RegPlan};
 const G0_SYMBOL: &str = "pm_residual_dog_g0";
 
 pub fn build_gfx1201() -> Result<Vec<Emitted>, String> {
+    build(Arch::Gfx1201)
+}
+pub fn build(arch: Arch) -> Result<Vec<Emitted>, String> {
     let mut regs = RegPlan::new(108, 32)?;
     for (name, base) in [
         ("kernarg", 0),
@@ -81,7 +84,7 @@ pub fn build_gfx1201() -> Result<Vec<Emitted>, String> {
         KernelSpec {
             kernel_id: "gemv_hfq4g256_residual_mq4v2".into(),
             variant: "exact_four_stream".into(),
-            arch: Arch::Gfx1201,
+            arch,
             symbol: "gemv_mq4g256v2_residual".into(),
             kernargs: KernargLayout::new(32)
                 .pointer_access("A", 0, crate::plan::Access::ReadOnly)

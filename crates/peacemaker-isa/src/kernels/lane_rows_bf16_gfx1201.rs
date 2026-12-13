@@ -94,6 +94,7 @@ type R = Result<(), String>;
 
 /// Module name; the embedded image is `kernels/lane_rows_bf16_pm_gfx1201.hxaco`.
 pub const MODULE: &str = "lane_rows_bf16_pm_gfx1201";
+pub fn module_for(arch: Arch) -> String { format!("lane_rows_bf16_pm_{}", arch.name()) }
 
 /// The frozen exports, in module order.
 pub const SYMBOLS: [&str; 10] = [
@@ -1376,7 +1377,7 @@ fn zero_acc(b: &mut Builder, e: Body) -> R {
     Ok(())
 }
 
-fn new_builder(e: Body) -> Result<(Builder, Option<usize>), String> {
+fn new_builder_arch(e: Body, arch: Arch) -> Result<(Builder, Option<usize>), String> {
     e.validate()?;
     let kernargs = if e.hc {
         KernargLayout::new(48)
@@ -1409,8 +1410,8 @@ fn new_builder(e: Body) -> Result<(Builder, Option<usize>), String> {
     let kspec = KernelSpec {
         kernel_id: "lane_rows_bf16".into(),
         variant: format!("{}_{}", e.tag(), if e.wg8 { "wg8" } else { "s1" }),
-        arch: Arch::Gfx1201,
-        symbol: e.symbol().into(),
+        arch,
+        symbol: format!("{}_{}", e.symbol().strip_suffix("_gfx1201").unwrap(), arch.name()),
         kernargs,
         user_sgpr_count: 2,
         system_sgpr_workgroup_id_y: e.rowtiles,
@@ -1802,8 +1803,8 @@ fn row_pointers(b: &mut Builder, e: Body) -> R {
     Ok(())
 }
 
-fn emit_x4(e: Body) -> Result<Emitted, String> {
-    let (mut b, slot) = new_builder(e)?;
+fn emit_x4_arch(e: Body, arch: Arch) -> Result<Emitted, String> {
+    let (mut b, slot) = new_builder_arch(e, arch)?;
     let a = b.spec.arch;
     prologue_x4(&mut b, e)?;
     zero_acc(&mut b, e)?;
@@ -2789,12 +2790,12 @@ pub(crate) fn hc_act_tail(b: &mut Builder, vout: u8, t: [u8; 6], scale: u8) -> R
     Ok(())
 }
 
-fn emit_hc(e: Body) -> Result<Emitted, String> {
-    emit_hc_impl(e, false)
+fn emit_hc_arch(e: Body, arch: Arch) -> Result<Emitted, String> {
+    emit_hc_impl(e, false, arch)
 }
 
-fn emit_hc_impl(e: Body, diagnostic: bool) -> Result<Emitted, String> {
-    let (mut b, slot) = new_builder(e)?;
+fn emit_hc_impl(e: Body, diagnostic: bool, arch: Arch) -> Result<Emitted, String> {
+    let (mut b, slot) = new_builder_arch(e, arch)?;
     if diagnostic {
         b.spec.symbol = "gemv_bf16_xf32_k4_rows_t8_quarters_pm_gfx1201".into();
     }
@@ -2831,14 +2832,17 @@ fn emit_hc_impl(e: Body, diagnostic: bool) -> Result<Emitted, String> {
 
 /// Build one export.
 pub fn build(e: Entry) -> Result<Emitted, String> {
+    build_arch(e, Arch::Gfx1201)
+}
+pub fn build_arch(e: Entry, arch: Arch) -> Result<Emitted, String> {
     let e = Body {
         entry: e,
         rowtiles: false,
     };
     if e.hc {
-        emit_hc(e)
+        emit_hc_arch(e, arch)
     } else {
-        emit_x4(e)
+        emit_x4_arch(e, arch)
     }
 }
 
@@ -2847,6 +2851,9 @@ pub fn build(e: Entry) -> Result<Emitted, String> {
 /// HC exceptional-input SALU/VALU and exp/div parity still requires hardware;
 /// this builder does not grant a shipping capability.
 pub fn build_rowtiles(e: Entry) -> Result<Emitted, String> {
+    build_rowtiles_arch(e, Arch::Gfx1201)
+}
+pub fn build_rowtiles_arch(e: Entry, arch: Arch) -> Result<Emitted, String> {
     if e.cap != 8 || e.wg8 {
         return Err(format!(
             "lane_rows_bf16: rowtiles require cap8 S1, got {e:?}"
@@ -2857,9 +2864,9 @@ pub fn build_rowtiles(e: Entry) -> Result<Emitted, String> {
         rowtiles: true,
     };
     if e.hc {
-        emit_hc(e)
+        emit_hc_arch(e, arch)
     } else {
-        emit_x4(e)
+        emit_x4_arch(e, arch)
     }
 }
 
@@ -2880,6 +2887,7 @@ pub fn emit_hc_quarter_diagnostic() -> Result<Emitted, String> {
             rowtiles: true,
         },
         true,
+        Arch::Gfx1201,
     )
 }
 

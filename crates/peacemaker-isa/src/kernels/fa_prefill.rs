@@ -83,6 +83,11 @@ pub mod blocks;
 pub const KERNEL_ID: &str = "fa_prefill_pm";
 /// Module / cache key.
 pub const MODULE: &str = "fa_prefill_pm_gfx1201";
+pub fn module_for(arch: Arch) -> String { format!("fa_prefill_pm_{}", arch.name()) }
+pub fn symbol_direct_for(arch: Arch) -> String { format!("attention_q8_0_fa2_gqa_pm_{}", arch.name()) }
+pub fn symbol_preconvert_for(arch: Arch) -> String { format!("attention_fa2_q_preconvert_pm_{}", arch.name()) }
+pub fn module_fp8_for(arch: Arch) -> String { format!("fa_prefill_fp8_pm_{}", arch.name()) }
+pub fn symbol_fp8_direct_for(arch: Arch) -> String { format!("attention_fp8_e4m3_fa2_gqa_f16_pm_{}", arch.name()) }
 /// Direct attention symbol.
 pub const SYMBOL_DIRECT: &str = "attention_q8_0_fa2_gqa_pm_gfx1201";
 /// Q preconvert symbol.
@@ -163,8 +168,8 @@ pub fn validate(
 }
 
 fn admit(arch: Arch, spec: &FaPrefillSpec) -> R {
-    if arch != Arch::Gfx1201 {
-        return Err("fa_prefill: built for gfx1201 only".into());
+    if !matches!(arch, Arch::Gfx1201 | Arch::Gfx1200) {
+        return Err("fa_prefill: built for gfx1201/gfx1200 only".into());
     }
     spec.validate()
 }
@@ -2096,7 +2101,7 @@ fn epilogue(b: &mut Builder, fp8: bool) -> R {
     exec_restore(b)?;
     b.wait_all()?;
     b.label(D_END)?;
-    b.control(Sop::End.encode(Arch::Gfx1201)?)
+    b.control(Sop::End.encode(b.spec.arch)?)
 }
 
 /// The direct attention entry: `attention_q8_0_fa2_gqa_pm_gfx1201` for [`FaKvCodec::Q8_0`],
@@ -2264,7 +2269,7 @@ fn preconvert_body(b: &mut Builder) -> R {
     gstore128(b, PV_OFFO, PV_OUT, PS_OB, 0)?;
     b.wait_all()?;
     b.label(P_END)?;
-    b.control(Sop::End.encode(Arch::Gfx1201)?)
+    b.control(Sop::End.encode(b.spec.arch)?)
 }
 
 /// The Q preconvert entry `attention_fa2_q_preconvert_pm_gfx1201`. `signs1`,
@@ -2291,7 +2296,7 @@ pub fn emit_module(
         ));
     }
     let emitted = vec![emit_preconvert(arch, spec)?, emit(arch, spec)?];
-    let (text, proof) = super::iu4_gemm::module(&emitted, MODULE)?;
+    let (text, proof) = super::iu4_gemm::module(&emitted, &module_for(arch))?;
     Ok((emitted, text, proof))
 }
 
@@ -2311,7 +2316,7 @@ pub fn emit_fp8_module(
         ));
     }
     let emitted = vec![emit(arch, spec)?];
-    let (text, proof) = super::iu4_gemm::module(&emitted, MODULE_FP8)?;
+    let (text, proof) = super::iu4_gemm::module(&emitted, &module_fp8_for(arch))?;
     Ok((emitted, text, proof))
 }
 

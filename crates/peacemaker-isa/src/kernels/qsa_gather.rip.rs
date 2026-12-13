@@ -56,12 +56,14 @@ use peacemaker_author::{
     Workgroup,
 };
 
+use peacemaker_author::Gfx1200;
 type Wg<'b, T> = Workgroup<'b, T, Builder>;
 
 macro_rules! on_target {
     ($arch:expr, $b:expr, $body:ident($($arg:expr),*)) => {
         match $arch {
             Arch::Gfx1151 => $body(&mut Workgroup::<Gfx1151, Builder>::new($b)?, $($arg),*),
+            Arch::Gfx1200 => $body(&mut Workgroup::<Gfx1200, Builder>::new($b)?, $($arg),*),
             Arch::Gfx1201 => $body(&mut Workgroup::<Gfx1201, Builder>::new($b)?, $($arg),*),
             a => Err(format!("qsa_gather: no typed target for {}", a.name())),
         }
@@ -122,7 +124,7 @@ impl Spec {
         format!("qsa_gather_pm_{}", arch.name())
     }
     pub fn validate(self) -> Result<(), String> {
-        if matches!(self.arch, Arch::Gfx1151 | Arch::Gfx1201) {
+        if matches!(self.arch, Arch::Gfx1151 | Arch::Gfx1201 | Arch::Gfx1200) {
             Ok(())
         } else {
             Err("qsa_gather: built for gfx1151 and gfx1201 only".into())

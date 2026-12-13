@@ -7,10 +7,13 @@ use crate::reg::Live;
 use crate::{Arch, Builder, Emitted, KernargLayout, KernelSpec, RegPlan};
 
 pub fn build_gfx1201() -> Result<Vec<Emitted>, String> {
-    Ok(vec![build_projection()?])
+    build(Arch::Gfx1201)
+}
+pub fn build(arch: Arch) -> Result<Vec<Emitted>, String> {
+    Ok(vec![build_projection(arch)?])
 }
 
-fn build_projection() -> Result<Emitted, String> {
+fn build_projection(arch: Arch) -> Result<Emitted, String> {
     use crate::kernels::common::sop;
     let mut regs = RegPlan::new(76, 32)?;
     for (base, len, name) in [
@@ -71,7 +74,7 @@ fn build_projection() -> Result<Emitted, String> {
         KernelSpec {
             kernel_id: "pm_decode_fused_qkvza_hfq4g256_mq4v2".into(),
             variant: "four_stream".into(),
-            arch: Arch::Gfx1201,
+            arch,
             symbol: "fused_qkvza_mq4g256v2".into(),
             kernargs: args,
             user_sgpr_count: 2,

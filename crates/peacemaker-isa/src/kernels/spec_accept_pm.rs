@@ -56,7 +56,7 @@ use crate::{
     reg::Live,
     Arch, Builder, Emitted, KernargLayout, KernelSpec, RegPlan,
 };
-use peacemaker_author::{Gfx1151, Gfx1201, LoopExit, Scc, Target, Uniform, Wave, Workgroup};
+use peacemaker_author::{Gfx1151, Gfx1200, Gfx1201, LoopExit, Scc, Target, Uniform, Wave, Workgroup};
 
 pub fn symbol(arch: Arch) -> String {
     format!("spec_accept_ordered_u32_pm_{}", arch.name())
@@ -270,6 +270,7 @@ pub fn emit(arch: Arch) -> Result<Emitted, String> {
     let mut b = Builder::new(spec, plan()?);
     match arch {
         Arch::Gfx1151 => author(&mut Workgroup::<Gfx1151, Builder>::new(&mut b)?, arch)?,
+        Arch::Gfx1200 => author(&mut Workgroup::<Gfx1200, Builder>::new(&mut b)?, arch)?,
         Arch::Gfx1201 => author(&mut Workgroup::<Gfx1201, Builder>::new(&mut b)?, arch)?,
         a => {
             return Err(format!(

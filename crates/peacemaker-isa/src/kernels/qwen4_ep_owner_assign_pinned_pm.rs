@@ -75,9 +75,9 @@ use crate::{
     reg::{Kind, Live, RegRef},
     Arch, Builder, Emitted, KernargLayout, KernelSpec, RegPlan,
 };
-use peacemaker_author::{ready, Free, Gfx1201, LdsRegion, Published, Scc, WgUniform, Workgroup};
+use peacemaker_author::{ready, Free, Gfx1200, Gfx1201, LdsRegion, Published, Scc, Target, WgUniform, Workgroup};
 
-type Wg<'b> = Workgroup<'b, Gfx1201, Builder>;
+type Wg<'b, T> = Workgroup<'b, T, Builder>;
 type R = Result<(), String>;
 
 /// Experts (one thread each).
@@ -216,7 +216,7 @@ fn plan() -> Result<RegPlan, String> {
 
 /// The builder-emitted kernel (gfx1201 only; every other target is refused).
 pub fn emit(arch: Arch) -> Result<Emitted, String> {
-    if arch != Arch::Gfx1201 {
+    if !matches!(arch, Arch::Gfx1201 | Arch::Gfx1200) {
         return Err(format!(
             "qwen4_ep_owner_assign_pinned_pm: built for gfx1201 only, not {}",
             arch.name()
@@ -237,7 +237,10 @@ pub fn emit(arch: Arch) -> Result<Emitted, String> {
     };
     let mut b = Builder::new(kspec, plan()?);
     b.enable_delay_alu();
-    kernel(&mut Workgroup::<Gfx1201, Builder>::new(&mut b)?)?;
+    match arch {
+        Arch::Gfx1200 => kernel(&mut Workgroup::<Gfx1200, Builder>::new(&mut b)?)?,
+        _ => kernel(&mut Workgroup::<Gfx1201, Builder>::new(&mut b)?)?,
+    }
     b.finish()
 }
 
@@ -254,7 +257,7 @@ pub fn emit_module(
 fn m(x: u8) -> RegRef {
     sr(x, 2)
 }
-fn cmp_wg(wg: &mut Wg, text: String, uses: &[RegRef]) -> Result<WgUniform<Scc>, String> {
+fn cmp_wg<T: Target>(wg: &mut Wg<T>, text: String, uses: &[RegRef]) -> Result<WgUniform<Scc>, String> {
     wg.scmp_wg_uniform(Instruction::new(text, vec![], uses.to_vec()))
 }
 fn ds_st(text: String, addr: u8, data: RegRef) -> Instruction {
@@ -309,7 +312,7 @@ fn bload64(b: &mut Builder, dst: u8, voff: u8, desc: u8) -> R {
 }
 
 // ---- kernel -----------------------------------------------------------------
-fn kernel(wg: &mut Wg) -> R {
+fn kernel<T: Target>(wg: &mut Wg<T>) -> R {
     let masks = wg.lds::<Masks>("masks", MASKS_BASE, MASKS_BYTES)?;
     let owners = wg.lds::<Owners>("owners", OWNERS_BASE, OWNERS_BYTES)?;
     let end = wg.exit(".Lown_end")?;
@@ -332,7 +335,7 @@ fn kernel(wg: &mut Wg) -> R {
 
 /// This lane's pin dword: the aligned dword of `pins` holding `pins[e]`
 /// (`e & !3`).
-fn load_pins(wg: &mut Wg) -> R {
+fn load_pins<T: Target>(wg: &mut Wg<T>) -> R {
     let b = wg.isa();
     op(
         b,
@@ -346,7 +349,7 @@ fn load_pins(wg: &mut Wg) -> R {
 /// `VPIN` = this expert's pin byte (`v_bfe_u32` masks the offset `8 e` to
 /// `8 (e & 3)`); `MPIN` = lanes with `n_ranks > pin` (pinned; `0xFF` and every
 /// byte `>= n_ranks` stay free); `FREEM` = routed and not pinned.
-fn pin_masks(wg: &mut Wg) -> R {
+fn pin_masks<T: Target>(wg: &mut Wg<T>) -> R {
     let b = wg.isa();
     op(
         b,
@@ -368,7 +371,7 @@ fn pin_masks(wg: &mut Wg) -> R {
     )
 }
 
-fn prologue(wg: &mut Wg) -> R {
+fn prologue<T: Target>(wg: &mut Wg<T>) -> R {
     let b = wg.isa();
     smem(b, IDS, 8, KARG, 0x00)?;
     smem(b, LDN, 8, KARG, 0x20)?;
@@ -465,7 +468,7 @@ fn prologue(wg: &mut Wg) -> R {
 }
 
 /// `ACC` = the routed lane mask of this wave's 32 experts.
-fn routed_mask(wg: &mut Wg) -> R {
+fn routed_mask<T: Target>(wg: &mut Wg<T>) -> R {
     sop(wg.isa(), format!("s_mov_b32 s{CHUNK}, 0"), &[CHUNK], &[])?;
     let none = cmp_wg(wg, format!("s_cmp_eq_u32 s{SLOTS}, 0"), &[s(SLOTS)])?;
     wg.wg_skip_if(none, ".Lown_routed_done", (), |wg, ()| {
@@ -533,8 +536,8 @@ fn add_i(b: &mut Builder, d: u8, x: u8, imm: &str) -> R {
 }
 
 /// Publish this wave's FREE (routed and not pinned) mask word; barrier.
-fn publish_masks(
-    wg: &mut Wg,
+fn publish_masks<T: Target>(
+    wg: &mut Wg<T>,
     masks: LdsRegion<Masks, Free>,
 ) -> Result<LdsRegion<Masks, Published>, String> {
     op(
@@ -551,7 +554,7 @@ fn publish_masks(
 }
 
 /// `idx(e)` from the sixteen wave masks, then `OWN = idx % n_ranks`.
-fn owner_of_expert(wg: &mut Wg, mp: &LdsRegion<Masks, Published>) -> R {
+fn owner_of_expert<T: Target>(wg: &mut Wg<T>, mp: &LdsRegion<Masks, Published>) -> R {
     for k in 0..4u32 {
         let dst = MK + 4 * k as u8;
         let off = if k == 0 {
@@ -648,7 +651,7 @@ fn owner_of_expert(wg: &mut Wg, mp: &LdsRegion<Masks, Published>) -> R {
 }
 
 /// Rewrite this lane's live gate/up and down entries.
-fn tables(wg: &mut Wg) -> R {
+fn tables<T: Target>(wg: &mut Wg<T>) -> R {
     let b = wg.isa();
     // take = routed && owner == self_rank.
     op(
@@ -691,8 +694,8 @@ fn tables(wg: &mut Wg) -> R {
 }
 
 /// Publish `owner(e)` of every expert; barrier.
-fn publish_owners(
-    wg: &mut Wg,
+fn publish_owners<T: Target>(
+    wg: &mut Wg<T>,
     owners: LdsRegion<Owners, Free>,
 ) -> Result<LdsRegion<Owners, Published>, String> {
     let st = wg.begin_write(owners);
@@ -706,7 +709,7 @@ fn publish_owners(
 }
 
 /// `slot_owner[s] = owner(ids[s])` (`-1` out of range) for `s < slots`.
-fn slot_owners(wg: &mut Wg, op_: &LdsRegion<Owners, Published>) -> R {
+fn slot_owners<T: Target>(wg: &mut Wg<T>, op_: &LdsRegion<Owners, Published>) -> R {
     let b = wg.isa();
     // This lane's slot id, the slot clamped to the last one.
     op(
