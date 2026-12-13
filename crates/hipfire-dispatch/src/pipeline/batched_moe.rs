@@ -1963,7 +1963,7 @@ mod tests {
                 let mq4v2 = mask & 1 != 0;
                 let shape = mask & 2 != 0;
                 let got = prefill_iu4_producer_fused_admitted(arch, mq4v2, shape);
-                let want = arch == "gfx1201" && mq4v2 && shape;
+                let want = matches!(arch, "gfx1201" | "gfx1200") && mq4v2 && shape;
                 assert_eq!(got, want, "arch={arch} mask={mask}");
             }
         }

@@ -155,7 +155,7 @@ pub fn measured_lanes(device_name: &str) -> Option<usize> {
         n if n.starts_with("gfx1030") => 4,
         n if n.starts_with("gfx1100") => 4,
         n if n.starts_with("gfx1151") => 4,
-        n if n.starts_with("gfx1201") => 2,
+        n if n.starts_with("gfx1201") || n.starts_with("gfx1200") => 2,
         _ => return None,
     };
     Some(entry)

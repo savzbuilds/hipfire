@@ -3003,7 +3003,7 @@ fn mq3v25_a8_route_requires_flag_symmetric_multirow_and_exact_arch() {
         flags.mq3v25_a8 = true;
         assert_eq!(
             mq3v25_a8_route(&flags, true, 8192),
-            arch == "gfx1201",
+            matches!(arch, "gfx1201" | "gfx1200"),
             "{arch}"
         );
         assert!(!mq3v25_a8_route(&flags, false, 8192), "{arch}");

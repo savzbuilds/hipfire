@@ -345,7 +345,7 @@ pub(crate) const SMALL_ROWS_GFX1100_BF16_ROWS8_MIN_ROWS: usize = 1024;
 /// its own node measurement before it is listed here.
 fn small_rows_thresholds(arch: &str) -> Option<SmallRowsThresholds> {
     match arch {
-        "gfx1201" => Some(SmallRowsThresholds {
+        "gfx1201" | "gfx1200" => Some(SmallRowsThresholds {
             f32_rows4: SMALL_ROWS_F32_ROWS4_MIN_ROWS,
             f32_rows8: SMALL_ROWS_F32_ROWS8_MIN_ROWS,
             bf16_rows4: SMALL_ROWS_BF16_ROWS4_MIN_ROWS,
@@ -415,7 +415,7 @@ pub(crate) const BF16_TILED_ROWS_MIN_N: usize = 512;
 
 /// `gemm_bf16_xf32_tiled_rows` route: gfx1201 only, from `BF16_TILED_ROWS_MIN_N` rows up.
 fn bf16_tiled_rows_applies(arch: &str, n: usize) -> bool {
-    arch == "gfx1201" && n >= BF16_TILED_ROWS_MIN_N
+    matches!(arch, "gfx1201" | "gfx1200") && n >= BF16_TILED_ROWS_MIN_N
 }
 
 /// True for a device tensor the selector / router GEMMs accept as the weight:

@@ -1500,7 +1500,7 @@ mod qwen4_route_tests {
                 ("gfx1201", [true, true, true, false, false, false]),
                 ("gfx1100", [true, true, true, false, false, false]),
                 ("gfx1151", [true, true, landed, false, false, false]),
-                ("gfx1200", [false; 6]),
+                ("gfx1200", [true, false, false, false, false, false]),
                 ("gfx942", [false; 6]),
             ] {
                 for ((pair, cold), admitted) in pairs.into_iter().zip(declared_cold).zip(admitted) {

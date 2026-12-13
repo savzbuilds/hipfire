@@ -10330,7 +10330,7 @@ mod tests {
         let experts = BoundMoeExperts::from_cache(&table, &cache).unwrap();
         let ctx = DispatchCtx::for_test("gfx1201");
         let scratch = decode_scratch(0xE5_0000);
-        let params = MoeParams {
+        let mut params = MoeParams {
             recipe: MoeRecipe::SoftmaxGatedShared {
                 bf16_round_trip: true,
                 shared_after_combine: true,
@@ -10349,6 +10349,10 @@ mod tests {
                 false,
             )
         };
+        if route.is_none() {
+            // Off the grouped/expanded EP route: RootRoutedPartial does not use row gather.
+            params.ep_mode = crate::families::moe::MoeEpMode::RootRoutedPartial;
+        }
         let selection = decode_selection(&ctx, &params, route);
         let call = lowering_call(&ctx, experts, selection, SealedParams::Decode(params));
         moe_program::lowered_stages(&call)
