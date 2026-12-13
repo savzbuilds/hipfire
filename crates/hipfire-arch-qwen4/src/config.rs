@@ -870,19 +870,30 @@ impl Qwen4Config {
 
         let outer_model_type = config.get("model_type").and_then(Value::as_str);
         if let Some(model_type) = outer_model_type {
-            if model_type != MODEL_TYPE && model_type != TEXT_MODEL_TYPE {
+            // Fork compat: artifacts produced by newer hipfire betas spell the
+            // same model_type family "qwen4_moe" / "qwen4_moe_text" with
+            // architecture "Qwen4MoeForConditionalGeneration" (identical
+            // arch_id 16 shapes). Accept both namings; canonicalize below.
+            let outer_ok = model_type == MODEL_TYPE
+                || model_type == TEXT_MODEL_TYPE
+                || model_type == "qwen4_moe"
+                || model_type == "qwen4_moe_text";
+            if !outer_ok {
                 return Err(format!(
                     "qwen4: unsupported outer model_type={model_type:?}"
                 ));
             }
-            if config.get("text_config").is_some() && model_type != MODEL_TYPE {
+            if config.get("text_config").is_some()
+                && model_type != MODEL_TYPE
+                && model_type != "qwen4_moe"
+            {
                 return Err(format!(
                     "qwen4: nested config requires outer model_type={MODEL_TYPE:?}, got {model_type:?}"
                 ));
             }
         }
         let text_model_type = required_string(text, "model_type")?;
-        if text_model_type != TEXT_MODEL_TYPE {
+        if text_model_type != TEXT_MODEL_TYPE && text_model_type != "qwen4_moe_text" {
             return Err(format!(
                 "qwen4: expected text_config.model_type={TEXT_MODEL_TYPE:?}, got {text_model_type:?}"
             ));
@@ -894,7 +905,7 @@ impl Qwen4Config {
             if !values
                 .iter()
                 .filter_map(Value::as_str)
-                .any(|name| name == ARCHITECTURE_NAME)
+                .any(|name| name == ARCHITECTURE_NAME || name == "Qwen4MoeForConditionalGeneration")
             {
                 return Err(format!(
                     "qwen4: architectures does not contain {ARCHITECTURE_NAME:?}"
@@ -2538,7 +2549,8 @@ fn check_nested_envelope(value: &Value) -> Result<(), String> {
     let object = config
         .as_object()
         .ok_or_else(|| "qwen4: nested `config` must be a JSON object".to_string())?;
-    if object.get("model_type").and_then(Value::as_str) != Some(MODEL_TYPE) {
+    let outer_mt = object.get("model_type").and_then(Value::as_str);
+    if outer_mt != Some(MODEL_TYPE) && outer_mt != Some("qwen4_moe") {
         return Err(format!(
             "qwen4: nested runtime admission requires outer model_type={MODEL_TYPE:?}"
         ));
@@ -2548,7 +2560,8 @@ fn check_nested_envelope(value: &Value) -> Result<(), String> {
         .ok_or_else(|| "qwen4: nested runtime admission requires `text_config`".to_string())?
         .as_object()
         .ok_or_else(|| "qwen4: `text_config` must be a JSON object".to_string())?;
-    if text.get("model_type").and_then(Value::as_str) != Some(TEXT_MODEL_TYPE) {
+    let text_mt = text.get("model_type").and_then(Value::as_str);
+    if text_mt != Some(TEXT_MODEL_TYPE) && text_mt != Some("qwen4_moe_text") {
         return Err(format!(
             "qwen4: nested runtime admission requires text_config.model_type={TEXT_MODEL_TYPE:?}"
         ));
@@ -2559,7 +2572,10 @@ fn check_nested_envelope(value: &Value) -> Result<(), String> {
         .as_array()
         .ok_or_else(|| "qwen4: `architectures` must be an array".to_string())?;
     if architectures.len() != 1
-        || architectures.first().and_then(Value::as_str) != Some(ARCHITECTURE_NAME)
+        || !matches!(
+            architectures.first().and_then(Value::as_str),
+            Some(ARCHITECTURE_NAME) | Some("Qwen4MoeForConditionalGeneration")
+        )
     {
         return Err(format!(
             "qwen4: nested runtime admission requires architectures=[{ARCHITECTURE_NAME:?}]"

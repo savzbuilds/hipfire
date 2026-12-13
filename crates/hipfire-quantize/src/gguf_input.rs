@@ -34,6 +34,7 @@ pub enum GgmlType {
     Q6K = 14,
     Q8K = 15,
     BF16 = 30,
+    Iq4Nl = 20,
     Q1_0 = 41,
     Q2_0 = 42,
 }
@@ -55,6 +56,7 @@ impl GgmlType {
             13 => Some(Self::Q5K),
             14 => Some(Self::Q6K),
             15 => Some(Self::Q8K),
+            20 => Some(Self::Iq4Nl),
             30 => Some(Self::BF16),
             41 => Some(Self::Q1_0),
             42 => Some(Self::Q2_0),
@@ -65,7 +67,13 @@ impl GgmlType {
     pub fn block_size(self) -> usize {
         match self {
             Self::F32 | Self::F16 | Self::BF16 => 1,
-            Self::Q4_0 | Self::Q4_1 | Self::Q5_0 | Self::Q5_1 | Self::Q8_0 | Self::Q8_1 => 32,
+            Self::Q4_0
+            | Self::Q4_1
+            | Self::Q5_0
+            | Self::Q5_1
+            | Self::Q8_0
+            | Self::Q8_1
+            | Self::Iq4Nl => 32,
             Self::Q2K | Self::Q3K | Self::Q4K | Self::Q5K | Self::Q6K | Self::Q8K => 256,
             Self::Q1_0 | Self::Q2_0 => 128,
         }
@@ -87,6 +95,7 @@ impl GgmlType {
             Self::Q5K => 176,
             Self::Q6K => 210,
             Self::Q8K => 290,
+            Self::Iq4Nl => 18,
             Self::Q1_0 => 18,
             Self::Q2_0 => 34,
         }
@@ -550,6 +559,38 @@ fn dequant_q6_k(data: &[u8], n: usize) -> Vec<f32> {
 }
 
 /// Dispatcher: dequantize any supported tensor to f32. Panics on unsupported types.
+/// IQ4_NL (GGML type 20): 32 elements/block, fp16 scale d plus 16
+/// packed bytes; value = d * codebook[nibble] with llama.cpp's
+/// kvalues_iq4nl table. Low nibble -> elements 0..16, high -> 16..32.
+fn dequant_iq4_nl(data: &[u8], n: usize) -> Vec<f32> {
+    const CODEBOOK: [f32; 16] = [
+        -127.0, -104.0, -83.0, -65.0, -49.0, -35.0, -22.0, -10.0, 1.0, 13.0, 25.0, 38.0, 53.0,
+        69.0, 89.0, 113.0,
+    ];
+    let block_size = 32;
+    let block_bytes = 18;
+    let nblocks = (n + block_size - 1) / block_size;
+    let mut out = vec![0.0f32; n];
+    for b in 0..nblocks {
+        let off = b * block_bytes;
+        if off + block_bytes > data.len() {
+            break;
+        }
+        let d = f16_to_f32(u16::from_le_bytes([data[off], data[off + 1]]));
+        let base = b * block_size;
+        for j in 0..16 {
+            let qs = data[off + 2 + j];
+            if base + j < n {
+                out[base + j] = d * CODEBOOK[(qs & 0x0F) as usize];
+            }
+            if base + 16 + j < n {
+                out[base + 16 + j] = d * CODEBOOK[(qs >> 4) as usize];
+            }
+        }
+    }
+    out
+}
+
 pub fn tensor_to_f32(info: &TensorInfo, data: &[u8]) -> Vec<f32> {
     let n = info.numel();
     match info.dtype {
@@ -581,10 +622,43 @@ pub fn tensor_to_f32(info: &TensorInfo, data: &[u8]) -> Vec<f32> {
         GgmlType::Q4K => dequant_q4_k(data, n),
         GgmlType::Q5K => dequant_q5_k(data, n),
         GgmlType::Q6K => dequant_q6_k(data, n),
+        GgmlType::Iq4Nl => dequant_iq4_nl(data, n),
         other => panic!(
             "GGUF tensor type {:?} not implemented (tensor: {})",
             other, info.name
         ),
+    }
+}
+
+#[cfg(test)]
+mod iq4_nl_tests {
+    use super::*;
+
+    #[test]
+    fn iq4_nl_type_params() {
+        let t = GgmlType::from_u32(20).expect("ggml_type 20 = IQ4_NL");
+        assert_eq!(t, GgmlType::Iq4Nl);
+        assert_eq!(t.block_size(), 32);
+        assert_eq!(t.block_bytes(), 18);
+    }
+
+    #[test]
+    fn iq4_nl_dequant_matches_formula() {
+        // d = FP16 0.5 (0x3800 LE); first qs byte 0x21 (lo code 1, hi code 2),
+        // second 0xF0 (lo code 0, hi code 15); remaining bytes code 0.
+        let mut blk = vec![0u8; 18];
+        blk[0] = 0x00;
+        blk[1] = 0x38;
+        blk[2] = 0x21;
+        blk[3] = 0xF0;
+        let out = dequant_iq4_nl(&blk, 32);
+        assert_eq!(out.len(), 32);
+        assert_eq!(out[0], -52.0); // 0.5 * -104
+        assert_eq!(out[16], -41.5); // 0.5 * -83
+        assert_eq!(out[1], -63.5); // 0.5 * -127
+        assert_eq!(out[17], 56.5); // 0.5 * 113
+        assert_eq!(out[2], -63.5); // zero byte -> code 0 both nibbles
+        assert_eq!(out[31], -63.5);
     }
 }
 

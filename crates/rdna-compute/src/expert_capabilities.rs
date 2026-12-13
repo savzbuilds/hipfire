@@ -570,7 +570,7 @@ pub fn slab_artifact_route_admitted_with(arch: &str, holds: &Holds) -> bool {
     slab_serves_with(arch, QT_MQ4_XTS, holds)
         && match arch {
             "gfx1151" => holds.gfx1151_receipts_landed,
-            "gfx1100" | "gfx1201" => holds.shared_receipts_landed,
+            "gfx1100" | "gfx1201" | "gfx1200" => holds.shared_receipts_landed,
             _ => false,
         }
 }
@@ -732,6 +732,9 @@ mod tests {
             ("gfx1201", QT_MQ4_XTS | QT_W3 | QT_E8P) => true,
             ("gfx1151", QT_MQ4_XTS | QT_W3 | QT_E8P) => true,
             ("gfx1100", QT_MQ4_XTS | QT_E8P | QT_W3) => true,
+            // Fork addition: gfx1200 (Navi 44) MQ4 slab route (same gfx12
+            // ISA family as gfx1201; images emitted for the gfx1200 triple).
+            ("gfx1200", QT_MQ4_XTS) => true,
             _ => false,
         };
         // gfx1100 W3 (the lossy opt-in MQ3 tier) has K1 and K2: decode, prefill and stage.
@@ -781,7 +784,8 @@ mod tests {
                 for route in all_slab {
                     let want = match (arch, qt, route) {
                         ("gfx1201" | "gfx1151", QT_MQ4_XTS | QT_W3 | QT_E8P, _)
-                        | ("gfx1100", QT_MQ4_XTS | QT_E8P | QT_W3, _) => Admitted,
+                        | ("gfx1100", QT_MQ4_XTS | QT_E8P | QT_W3, _)
+                        | ("gfx1200", QT_MQ4_XTS, _) => Admitted,
                         _ => NoKernel,
                     };
                     assert_eq!(
@@ -974,10 +978,10 @@ mod tests {
     #[test]
     fn artifact_receipts_flags_gate_the_load_only() {
         assert!(Holds::BETA.shared_receipts_landed && Holds::BETA.gfx1151_receipts_landed);
-        for arch in ["gfx1201", "gfx1100", "gfx1151"] {
+        for arch in ["gfx1201", "gfx1100", "gfx1151", "gfx1200"] {
             assert!(slab_artifact_route_admitted(arch), "{arch}");
         }
-        for arch in ["gfx906", "gfx942", "", "gfx1200"] {
+        for arch in ["gfx906", "gfx942", ""] {
             assert!(!slab_artifact_route_admitted(arch), "{arch:?}");
         }
         let no_shared = Holds {
@@ -1006,6 +1010,7 @@ mod tests {
                     "gfx1201" => matches!(codec, 0 | 1 | 3),
                     "gfx1151" => matches!(codec, 0 | 1 | 3),
                     "gfx1100" => matches!(codec, 0 | 1 | 3),
+                    "gfx1200" => matches!(codec, 0),
                     _ => false,
                 };
                 assert_eq!(slab_serves_codec(arch, codec), old, "{arch:?} {codec}");

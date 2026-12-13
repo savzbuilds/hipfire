@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Optional gfx12-comm SPSC TP backend** (`HIPFIRE_TP_BACKEND=gfx12-spsc`, cargo feature `gfx12-comm` of `hipfire-runtime`, default off): the peer-copy phase of `all_reduce_sum_f32_peer` can run through gfx12-comm's atomic-free SPSC exchange over pinned coherent GTT for homogeneous gfx1200/gfx1201 TP=2 pairs, for consumer rigs where a chipset-switched GPU has no PCIe AtomicOps and RCCL dispatch fails. Admin note in `docs/multi-gpu.md`; external crate: savzbuilds/savz-amd-gfx1200-rust (MIT), pinned by rev. Live TP=2 tok/s validation pending follow-up.
+
 ## v0.4.8 — 2026-11-25
 
 0.4.8 is a bug-fix patch release on top of 0.4.7. It backports fixes from beta for bugs that 0.4.7 users can hit; it removes nothing and changes no default numerics. Every entry names its beta commit.

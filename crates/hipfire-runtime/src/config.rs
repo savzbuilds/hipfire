@@ -181,6 +181,10 @@ pub struct RuntimeConfig {
     /// (default). `Some(false)` (HIPFIRE_TP_USE_RCCL=0) → opt out of the RCCL
     /// path. `Some(true)` → force on. Read by `multi_gpu::Gpus::ensure_rccl`.
     pub tp_use_rccl: Option<bool>,
+    /// TP collective backend selector (HIPFIRE_TP_BACKEND):
+    /// unset/rccl/peer = existing routes; `gfx12-spsc` = atomic-free
+    /// SPSC backend from gfx12-comm (feature `gfx12-comm`; see gfx12_tp).
+    pub tp_backend: Option<String>,
     pub ngram_loop_threshold: usize,
     pub ngram_window: usize,
     pub ngram_draft: bool,
@@ -267,6 +271,7 @@ impl RuntimeConfig {
             tp_use_rccl: value("HIPFIRE_TP_USE_RCCL")
                 .as_deref()
                 .map(|v| v != "0" && !v.eq_ignore_ascii_case("false")),
+            tp_backend: value("HIPFIRE_TP_BACKEND").map(|v| v.trim().to_ascii_lowercase()),
             // Default OFF (0 = disabled). The content-blind 4-gram guard can
             // false-positive on repeated markdown/list scaffolding inside
             // sampled reasoning and force-EOS before a visible answer. The

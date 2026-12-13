@@ -57,6 +57,7 @@ pub mod ep_row_gather;
 pub mod ep_tile_exchange;
 pub mod eval_common;
 pub mod external_rows;
+pub mod gfx12_tp;
 pub mod gguf;
 pub mod hfq;
 pub mod hfq_parallel;

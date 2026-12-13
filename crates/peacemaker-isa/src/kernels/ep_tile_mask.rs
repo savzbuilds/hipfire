@@ -37,7 +37,7 @@ use crate::{
     reg::{Kind, Live, RegRef},
     Arch, Builder, Emitted, KernargLayout, KernelSpec, RegPlan,
 };
-use peacemaker_author::{Gfx1100, Gfx1201, Target, Workgroup};
+use peacemaker_author::{Gfx1100, Gfx1200, Gfx1201, Target, Workgroup};
 
 type R = Result<(), String>;
 
@@ -157,7 +157,7 @@ fn plan(arch: Arch) -> Result<RegPlan, String> {
 
 /// The builder-emitted kernel (gfx1100 and gfx1201; every other target is refused).
 pub fn emit(arch: Arch) -> Result<Emitted, String> {
-    if !matches!(arch, Arch::Gfx1100 | Arch::Gfx1201) {
+    if !matches!(arch, Arch::Gfx1100 | Arch::Gfx1201 | Arch::Gfx1200) {
         return Err(format!(
             "ep_tile_mask_pm: built for gfx1100 and gfx1201 only, not {}",
             arch.name()
@@ -180,6 +180,7 @@ pub fn emit(arch: Arch) -> Result<Emitted, String> {
     b.enable_delay_alu();
     match arch {
         Arch::Gfx1100 => kernel(&mut Workgroup::<Gfx1100, Builder>::new(&mut b)?, arch)?,
+        Arch::Gfx1200 => kernel(&mut Workgroup::<Gfx1200, Builder>::new(&mut b)?, arch)?,
         _ => kernel(&mut Workgroup::<Gfx1201, Builder>::new(&mut b)?, arch)?,
     }
     b.finish()
