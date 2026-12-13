@@ -125,11 +125,27 @@ pub fn trunk_shard_requested() -> bool {
     }
 }
 
+/// [`trunk_shard_requested`] scoped by checkpoint profile so an automatic `Default`
+/// switch skips trunk sharding on profiles (`Moe35bA3b`) whose trunk is not sharded,
+/// while an explicit `HIPFIRE_QWEN4_EP_TRUNK_SHARD=1` still fails loudly.
+pub fn trunk_shard_requested_for(config: &Qwen4Config) -> bool {
+    match trunk_shard_switch() {
+        ShardSwitch::Off => false,
+        ShardSwitch::On => true,
+        ShardSwitch::Default => {
+            default_applies()
+                && ((config.profile.is_ar_only() && config.mtp.is_none())
+                    || (config.profile == crate::config::Qwen4Profile::FlashNext
+                        && config.mtp.is_some()))
+        }
+    }
+}
+
 /// The census view of the shard for a `ranks`-way EP load: `Some` when the switch is on and
 /// the load is two-rank (the only shard width), else `None` (unchanged census). `config` is
 /// the GLOBAL config (the census sizes the whole tensors the shard cuts).
 pub fn census_trunk(config: &Qwen4Config, ranks: usize) -> Option<(TrunkDims, QsaMode)> {
-    census_trunk_for(trunk_shard_requested(), config, ranks)
+    census_trunk_for(trunk_shard_requested_for(config), config, ranks)
 }
 
 /// [`census_trunk`] for an explicit `requested`.
@@ -152,7 +168,7 @@ pub fn census_trunk_for(
 /// differ per rank, is [`max_shared_width`]. `None` also where the config cannot be cut (the
 /// load itself refuses that), leaving the census on the global config.
 pub fn census_local_config(config: &Qwen4Config, ranks: usize) -> Option<Qwen4Config> {
-    census_local_config_for(trunk_shard_requested(), config, ranks)
+    census_local_config_for(trunk_shard_requested_for(config), config, ranks)
 }
 
 /// [`census_local_config`] for an explicit `requested`.
@@ -189,7 +205,7 @@ pub fn load_local_config(
     config: &Qwen4Config,
     placement: Option<Qwen4EpPlacement>,
 ) -> Result<Option<Qwen4Config>, String> {
-    load_local_config_for(trunk_shard_requested(), config, placement)
+    load_local_config_for(trunk_shard_requested_for(config), config, placement)
 }
 
 /// [`load_local_config`] for an explicit `requested`.

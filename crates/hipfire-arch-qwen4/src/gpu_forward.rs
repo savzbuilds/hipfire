@@ -3147,7 +3147,7 @@ pub fn ep_gather_rows_resolved(
     wide_cap: usize,
 ) -> usize {
     let explicit = ep_gather_rows(wide_flag == Some(true) || sampled, wide_cap);
-    if arch != "gfx1201" || wide_flag.is_some() {
+    if !matches!(arch, "gfx1201" | "gfx1200") || wide_flag.is_some() {
         return explicit;
     }
     let requested = rows_env.unwrap_or(QWEN4_EP_ALLROWS_GATHER_ROWS);
@@ -11732,7 +11732,7 @@ impl DonorLoan {
 fn qwen4_verify_tape_rows(spec: Option<&str>, arch: &str) -> Option<Vec<usize>> {
     let spec = match spec {
         Some(spec) => spec,
-        None if matches!(arch, "gfx1201" | "gfx1151") => "2-8",
+        None if matches!(arch, "gfx1201" | "gfx1200" | "gfx1151") => "2-8",
         None => return None,
     };
     let spec = spec.trim();
@@ -25532,13 +25532,16 @@ mod seal_view_identity_tests {
         let rows = |arch, flag, rows_env, sampled| {
             ep_gather_rows_resolved(arch, flag, rows_env, sampled, 32)
         };
-        // Default: 48 on exact gfx1201, today's 8 everywhere else.
-        assert_eq!(
-            rows("gfx1201", None, None, false),
-            QWEN4_EP_ALLROWS_GATHER_ROWS
-        );
+        // Default: 48 on gfx1201 and gfx1200, today's 8 everywhere else.
+        for arch in ["gfx1201", "gfx1200"] {
+            assert_eq!(
+                rows(arch, None, None, false),
+                QWEN4_EP_ALLROWS_GATHER_ROWS,
+                "{arch}"
+            );
+        }
         assert_eq!(QWEN4_EP_ALLROWS_GATHER_ROWS, 48);
-        for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx942", "gfx906", ""] {
+        for arch in ["gfx1100", "gfx1151", "gfx942", "gfx906", ""] {
             assert_eq!(
                 rows(arch, None, None, false),
                 QWEN4_EP_GATHER_MAX_ROWS,

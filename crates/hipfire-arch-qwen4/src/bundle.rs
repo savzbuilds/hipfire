@@ -1442,8 +1442,8 @@ impl Qwen4Bundle {
     /// before the forward is built. A no-op unless the switch is on and the route is
     /// ready; an enabled switch on anything but a two-rank EP load is refused.
     fn apply_trunk_shard(&mut self, gpu: &mut Gpu) -> Result<(), BundleError> {
-        use crate::weights::trunk_shard::{trunk_shard_requested, QsaMode};
-        if !trunk_shard_requested() {
+        use crate::weights::trunk_shard::{trunk_shard_requested_for, QsaMode};
+        if !trunk_shard_requested_for(&self.config) {
             return Ok(());
         }
         let placement = self

@@ -1786,11 +1786,11 @@ impl Qwen4Bundle {
         ep_ar_wire: hipfire_config::topology::EpArWire,
     ) -> Result<Qwen4EpMesh, String> {
         let ranks = spec.ranks;
-        // 2. Register every rank's gather buffers, build the transport. On exact gfx1201 a
-        // rank's gather waits its peers' producer events on its stream instead of the host
-        // (other arches keep the host waits): same copies in the same stream order, no host
-        // round trip per MoE layer.
-        let device_waits = gpu.arch_caps.is_gfx1201();
+        // 2. Register every rank's gather buffers, build the transport. On RDNA4
+        // (`gfx1200` / `gfx1201`) a rank's gather waits its peers' producer events on its
+        // stream instead of the host (other arches keep the host waits): same copies in
+        // the same stream order, no host round trip per MoE layer.
+        let device_waits = gpu.arch_caps.is_rdna4();
         let kernel_boundaries = qwen4_ep_kernel_boundaries()?;
         let builder = Mutex::new(Some(
             EpRowGather::builder(spec)
