@@ -2408,6 +2408,23 @@ pub(crate) fn serve_foreground(
             }
         });
     }
+    for extra_port in extra_serve_ports(port) {
+        let extra_bind = format_bind(host, extra_port);
+        let extra_listener = runtime
+            .block_on(tokio::net::TcpListener::bind(&extra_bind))
+            .map_err(|error| anyhow!("failed to bind {extra_bind}: {error}"))?;
+        eprintln!("[hipfire] native serve extra listener on http://{extra_bind}");
+        let extra_shared = Arc::clone(&shared);
+        let extra_shutdown = shutdown.clone();
+        runtime.spawn(async move {
+            let _ = crate::serve::http::serve_listener_until(
+                extra_listener,
+                extra_shared,
+                extra_shutdown,
+            )
+            .await;
+        });
+    }
     runtime.block_on(crate::serve::http::serve_listener_until(
         listener,
         Arc::clone(&shared),
@@ -2469,6 +2486,25 @@ pub(crate) fn format_bind(host: &str, port: u16) -> String {
     } else {
         format!("{host}:{port}")
     }
+}
+
+/// Optional additional TCP ports (`HIPFIRE_EXTRA_PORTS=9931,...`) bound alongside
+/// the primary listener so one loaded model can serve compatible OpenAI/llama.cpp
+/// endpoints without loading a second GPU copy.
+pub(crate) fn extra_serve_ports(primary: u16) -> Vec<u16> {
+    let Ok(raw) = std::env::var("HIPFIRE_EXTRA_PORTS") else {
+        return Vec::new();
+    };
+    let mut ports = Vec::new();
+    for tok in raw.split(',') {
+        let trimmed = tok.trim();
+        if let Ok(port) = trimmed.parse::<u16>() {
+            if port != 0 && port != primary && !ports.contains(&port) {
+                ports.push(port);
+            }
+        }
+    }
+    ports
 }
 
 /// The Qwen MQ4R decode pre-warm applies to the MQ4R SKU (HFQ metadata or the
