@@ -15010,8 +15010,25 @@ impl Qwen4GpuForward {
             // (symmetric IU4 or F16) as one device.
             if !full.is_empty() && gpu.qwen4_moe_sym_iu4_requested() {
                 let mut verified = 0usize;
+                let a8_wanted = gpu.qwen4_generic_moe_a8_requested();
+                let a4_set = gpu
+                    .flags
+                    .qwen4_moe_iu4_layers
+                    .unwrap_or_else(|| config.profile.moe_iu4_layers(&gpu.arch_caps));
+                let a4_global = rdna_compute::gemm::moe_sym_iu4_global();
+                let mut a8_layers = 0usize;
+                let mut a4_layers = 0usize;
                 for layer in &mut full {
                     verified += usize::from(layer.verify_symmetric(gpu, config)?);
+                    layer.generic_a8 = a8_wanted && layer.symmetric;
+                    layer.generic_a4 =
+                        layer.symmetric && generic_layer_a4(a4_global, a4_set, layer.label);
+                    if let Some((spec, _)) = layer.expert_iu4(config, false) {
+                        match spec.numerics {
+                            ExpertNumerics::SymmetricA8Bf16SlotsF32OrderedCombine => a8_layers += 1,
+                            ExpertNumerics::SymmetricBf16SlotsF32OrderedCombine => a4_layers += 1,
+                        }
+                    }
                 }
                 eprintln!(
                     "  qwen4 symmetric IU4 MoE (ep rank {}/{}): {verified}/{} layers verified symmetric",
@@ -15019,6 +15036,16 @@ impl Qwen4GpuForward {
                     placement.ranks,
                     full.len()
                 );
+                if a4_layers + a8_layers > 0 {
+                    eprintln!(
+                        "  qwen4 generic MoE expert prefill numerics (ep rank {}/{}): \
+                         A4 {a4_layers}/{} layers, A8 {a8_layers}/{} layers (A4 layer set {a4_set})",
+                        placement.rank,
+                        placement.ranks,
+                        full.len(),
+                        full.len(),
+                    );
+                }
                 if verified > 0 {
                     gpu.reserve_qwen4_moe_sym(
                         max_chunk,
@@ -15339,6 +15366,16 @@ impl Qwen4GpuForward {
         hook: Arc<dyn MoeTileExchange + Send + Sync>,
     ) -> Result<(), Qwen4GpuForwardError> {
         let layers = self.moe_count();
+        let generic_flags: Vec<(bool, bool)> = self
+            .ep
+            .as_ref()
+            .map(|ep| {
+                ep.moe_full
+                    .iter()
+                    .map(|layer| (layer.generic_a8, layer.generic_a4))
+                    .collect()
+            })
+            .unwrap_or_default();
         let Some(route) = self.ep.as_mut().and_then(|ep| ep.tile.as_mut()) else {
             return Err(invalid(
                 "owner-routed prefill was not admitted on this rank",
@@ -15354,13 +15391,21 @@ impl Qwen4GpuForward {
         route.mask_hook = Some(Arc::new(PartialMaskArc(hook.clone())));
         route.hook = Some(hook);
         if !wmma {
-            for layer in self
-                .moe
-                .iter_mut()
-                .flatten()
-                .chain(self.moe_borrow.iter_mut().flatten().flatten())
-            {
+            for (idx, layer) in self.moe.iter_mut().flatten().enumerate() {
                 layer.symmetric = true;
+                if let Some(&(g_a8, g_a4)) = generic_flags.get(idx) {
+                    layer.generic_a8 = g_a8;
+                    layer.generic_a4 = g_a4;
+                }
+            }
+            for runtimes in self.moe_borrow.iter_mut() {
+                for (idx, layer) in runtimes.iter_mut().flatten().enumerate() {
+                    layer.symmetric = true;
+                    if let Some(&(g_a8, g_a4)) = generic_flags.get(idx) {
+                        layer.generic_a8 = g_a8;
+                        layer.generic_a4 = g_a4;
+                    }
+                }
             }
         }
         Ok(())

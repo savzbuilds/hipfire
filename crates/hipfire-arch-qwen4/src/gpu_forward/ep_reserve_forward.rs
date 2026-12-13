@@ -285,6 +285,9 @@ pub(super) fn ep_tile_active(
     n: usize,
     route_n: usize,
 ) -> bool {
+    if config.profile.family() == crate::config::Qwen4Family::Moe {
+        return n >= gpu.qwen4_moe_sym_iu4_floor && ep_tile_route_admits(ep, gpu, config, n, n);
+    }
     route_n == n && ep_tile_route_admits(ep, gpu, config, n, route_n)
 }
 

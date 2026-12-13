@@ -1345,9 +1345,7 @@ fn build_moe_prefill<'a>(
         ep_tile_exchange: moe.tile_exchange,
         // EP (row gather or tile exchange) keeps the full F32 route: the IU4 stages own the
         // combine and know nothing of a peer exchange.
-        expert_iu4: moe
-            .expert_iu4
-            .filter(|_| moe.row_gather.is_none() && moe.tile_exchange.is_none()),
+        expert_iu4: moe.expert_iu4.filter(|_| moe.row_gather.is_none()),
         mq2_lloyd: None,
     })
 }
@@ -1876,9 +1874,9 @@ mod expert_iu4_binding_tests {
         assert_eq!(production.matches("MoePrefillParams {").count(), 1);
         assert_eq!(production.matches(" expert_iu4:").count(), 2);
         assert_eq!(production.matches(" expert_iu4: None").count(), 0);
-        assert!(production.contains(
-            "expert_iu4: moe\n            .expert_iu4\n            .filter(|_| moe.row_gather.is_none() && moe.tile_exchange.is_none()),"
-        ));
+        assert!(
+            production.contains("expert_iu4: moe.expert_iu4.filter(|_| moe.row_gather.is_none()),")
+        );
     }
 
     /// The sealed MoE declares its shared expert at the config's own (rank-local, under the
