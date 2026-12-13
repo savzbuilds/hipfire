@@ -879,7 +879,7 @@ __device__ __forceinline__ half16_t* wlds_dst(_Float16* lds, int v) {
     return (half16_t*)(&lds[(kt * ROWS + row) * 16]);
 }
 
-#if defined(__gfx1201__)
+#if (defined(__gfx1201__) || defined(__gfx1200__))
 typedef _Float16 __attribute__((ext_vector_type(8))) wlds_frag_t;
 #define WLDS_FRAG_OFFSET ((threadIdx.x & 31) >> 4) * 8
 #define WLDS_WMMA(a, b, c) __builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(a, b, c)

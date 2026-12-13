@@ -17,14 +17,14 @@
 // stays global unless HIPFIRE_WEIGHT_BUFFER_LOADS_FLAT_GEMV_OPT_IN is set.
 // HIPFIRE_GFX12_WEIGHT_GLOBAL_LOADS keeps the historical gfx12 control.
 #if defined(HIPFIRE_GFX12_WEIGHT_CACHE_ELIGIBLE) && \
-    (defined(__gfx1201__) || defined(__gfx1100__) || \
+    (defined(__gfx1201__) || defined(__gfx1200__) || defined(__gfx1100__) || \
      defined(HIPFIRE_WEIGHT_BUFFER_LOADS_OPT_IN)) && \
     (!defined(HIPFIRE_WEIGHT_CACHE_FLAT_GEMV) || \
      defined(HIPFIRE_WEIGHT_BUFFER_LOADS_FLAT_GEMV_OPT_IN)) && \
     !defined(HIPFIRE_GFX11_WEIGHT_GLOBAL_LOADS) && \
     !defined(HIPFIRE_GFX12_WEIGHT_GLOBAL_LOADS)
 #ifndef HIPFIRE_WEIGHT_CPOL_AUX
-#if defined(__gfx1201__)
+#if defined(__gfx1201__) || defined(__gfx1200__)
 #define HIPFIRE_WEIGHT_CPOL_AUX 16
 #else
 #define HIPFIRE_WEIGHT_CPOL_AUX 0

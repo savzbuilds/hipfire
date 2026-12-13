@@ -203,7 +203,7 @@ extern "C" __global__ void gated_delta_step_gate_norm128_q8_lanes_fuse(
     float* conv_out = lanes.conv_out[l];
     float* history = lanes.history[l];
     const int cursor = lanes.cursor[l];
-#if defined(__gfx1201__)
+#if (defined(__gfx1201__) || defined(__gfx1200__))
     {
         // Hint only: bring this head's 16 KiB of Q8 codes (one 4 KiB quarter per wave) and its
         // 512 B of scales toward the cache while the convolution below runs; the step body then

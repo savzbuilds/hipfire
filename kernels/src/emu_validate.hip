@@ -16,7 +16,7 @@
 #include <hip/hip_runtime.h>
 #include <stdint.h>
 
-#if defined(__gfx1100__) || defined(__gfx1151__) || defined(__gfx1201__)
+#if defined(__gfx1100__) || defined(__gfx1151__) || (defined(__gfx1201__) || defined(__gfx1200__))
 #define EMU_VALIDATE_ARCH_SUPPORTED 1
 #else
 #define EMU_VALIDATE_ARCH_SUPPORTED 0

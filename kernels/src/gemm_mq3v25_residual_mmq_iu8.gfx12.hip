@@ -14,7 +14,7 @@
 #include <hip/hip_runtime.h>
 #include <hip/hip_fp16.h>
 #include <stdint.h>
-#if defined(__gfx1201__)
+#if (defined(__gfx1201__) || defined(__gfx1200__))
 typedef int32_t __attribute__((ext_vector_type(2))) i32x2;
 typedef int32_t __attribute__((ext_vector_type(8))) i32x8;
 typedef float __attribute__((ext_vector_type(8))) f32x8;

@@ -23,7 +23,7 @@
 // share of the cases and not even repeatable). The ORDERED fill pins it to ascending slot order.  Shape generic in rows
 // 1..8; the caller declines anything else (> 8 rows needs more than one router workgroup, hence a grid barrier).
 
-#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__) && !defined(__gfx1200__)
 #error "moe_route_scatter_top10_f32.gfx1201.hip is gfx1201-only"
 #endif
 

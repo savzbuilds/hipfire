@@ -182,7 +182,7 @@ extern "C" __global__ void kv_cache_write_q8_0_independent_masked(
 // Same scale/code rule as the single writer.
 //
 // Grid: [n_kv_heads, batch_size, 1]. Block: [32, 1, 1].
-#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__) && !defined(__gfx1200__)
 #error "kv_cache_write_fp8_e4m3_batched requires --offload-arch=gfx1201 (OCP E4M3FN cvt)"
 #endif
 extern "C" __global__ void kv_cache_write_fp8_e4m3_batched(

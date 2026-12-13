@@ -123,7 +123,7 @@ __device__ __forceinline__ void gs_split(gs_bfrag x,gs_bfrag&pos,gs_bfrag&neg){u
 // Exact gfx1201 runs a latency-hiding copy of the chunk loop (GS_G12_PIPE).
 // It keeps every LDS byte, WMMA operand, accumulation order and rounding of
 // the original loop, which every other target still compiles.
-#if defined(__gfx1201__)
+#if (defined(__gfx1201__) || defined(__gfx1200__))
 #define GS_G12_PIPE 1
 #else
 #define GS_G12_PIPE 0

@@ -442,14 +442,14 @@ __global__ void attention_flash_q8_0_tile(
 // by __builtin_amdgcn_cvt_pk_f32_fp8 (2 codes/VALU, bit-exact for all 256
 // codes). This TU compiles for gfx1201 only (see the #error below); the
 // software decoder stays as the documented reference.
-#if defined(__HIP_DEVICE_COMPILE__) && defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && (defined(__gfx1201__) || defined(__gfx1200__))
 typedef float hipfire_fp8_tile_f32x2_t __attribute__((ext_vector_type(2)));
 #define HIPFIRE_FP8_TILE_HAVE_HW_DECODE 1
 #endif
 //
 // Grid: [n_heads, n_tiles, 1]. Block: [32, 1, 1] (one WAVE32).
 // LDS: tile_size floats for scores + head_dim floats for Q.
-#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__) && !defined(__gfx1200__)
 #error "attention_flash_fp8_e4m3_tile requires --offload-arch=gfx1201"
 #endif
 static __device__ __forceinline__ float hipfire_fp8_e4m3_to_f32_tile(unsigned char b) {

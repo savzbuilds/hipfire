@@ -12,7 +12,7 @@
 // The host concatenates `block_i8_128_quant.hip` (HIPFIRE_BLOCK_I8_128_QUANT_NO_STANDALONE) in front.
 // Grid (P * K/128, 1, 1), block 32: x folds (p, group) as x = p * (K/128) + group.
 
-#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__) && !defined(__gfx1200__)
 #error "qwen4_moe_rotate128_i8.hip is gfx1201-only"
 #endif
 

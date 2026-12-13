@@ -60,7 +60,7 @@
 //     dim order.
 #include <hip/hip_runtime.h>
 
-#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__) && !defined(__gfx1200__)
 #error "attention_verify_gqa_gfx1201 requires --offload-arch=gfx1201"
 #endif
 

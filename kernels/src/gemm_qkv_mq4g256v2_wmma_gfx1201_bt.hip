@@ -30,7 +30,7 @@
 // Compile guard: exact-gfx1201. This TU must be compiled ONLY with
 //   hipcc --offload-arch=gfx1201 (defines __gfx1201__). gfx1200 alone is insufficient.
 
-#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__) && !defined(__gfx1200__)
 #error "exact-gfx1201: gemm_qkv_mq4g256v2_wmma_gfx1201_bt.hip requires --offload-arch=gfx1201"
 #endif
 

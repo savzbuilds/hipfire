@@ -42,7 +42,7 @@
 #include <hip/hip_fp16.h>
 #include <hip/hip_bfloat16.h>
 
-#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__) && !defined(__gfx1200__)
 #error "qwen4_hc_down_fused_w8.gfx1201.hip: gfx1201 only"
 #endif
 

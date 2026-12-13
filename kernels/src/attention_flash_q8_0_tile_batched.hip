@@ -351,7 +351,7 @@ __global__ void attention_flash_q8_0_tile_batched(
 // lane's dims. Handles tree verify and the >32K fallback path.
 //
 // Grid: [n_heads, max_tiles, sub_batch_size]. Block: [32, 1, 1].
-#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__) && !defined(__gfx1200__)
 #error "attention_flash_fp8_e4m3_tile_batched requires --offload-arch=gfx1201"
 #endif
 static __device__ __forceinline__ float hipfire_fp8_e4m3_to_f32_tile_b(unsigned char b) {

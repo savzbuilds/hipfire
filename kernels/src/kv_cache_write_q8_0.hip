@@ -98,7 +98,7 @@ extern "C" __global__ void kv_cache_write_q8_0_ring(
 // Grid: [n_kv_heads, 1, 1]. Block: [32, 1, 1]. One wave per head, 8 floats
 // per lane, full-head absmax → one f16 scale, RNE E4M3 codes, contiguous
 // packed code stores. Admitted geometry is D256 (enforced host-side).
-#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__) && !defined(__gfx1200__)
 #error "kv_cache_write_fp8_e4m3 requires --offload-arch=gfx1201 (OCP E4M3FN cvt)"
 #endif
 extern "C" __global__ void kv_cache_write_fp8_e4m3(

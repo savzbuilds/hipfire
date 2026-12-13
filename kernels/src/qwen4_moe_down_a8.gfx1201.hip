@@ -63,7 +63,7 @@
 // block_i8_128 + quantize_block_i8_128_wave come from the host JIT prelude (block_i8_128_quant.hip,
 // concatenated ahead with HIPFIRE_BLOCK_I8_128_QUANT_NO_STANDALONE defined by the caller).
 
-#if defined(__gfx1201__)
+#if (defined(__gfx1201__) || defined(__gfx1200__))
 
 typedef int32_t __attribute__((ext_vector_type(2))) a8_i32x2;
 typedef int32_t __attribute__((ext_vector_type(8))) a8_i32x8;

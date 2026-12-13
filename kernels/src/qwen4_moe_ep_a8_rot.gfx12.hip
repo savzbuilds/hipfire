@@ -34,7 +34,7 @@
 #include <hip/hip_runtime.h>
 #include <stdint.h>
 
-#if !defined(__gfx1201__) && defined(__HIP_DEVICE_COMPILE__)
+#if !defined(__gfx1201__) && !defined(__gfx1200__) && defined(__HIP_DEVICE_COMPILE__)
 #error "qwen4_moe_ep_a8_rot.gfx12.hip is gfx1201-only"
 #endif
 

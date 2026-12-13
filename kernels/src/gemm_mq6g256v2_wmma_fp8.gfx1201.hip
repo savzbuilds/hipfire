@@ -63,7 +63,7 @@ typedef float __attribute__((ext_vector_type(8))) v8f_t;
 // gfx1201 device only. The !__HIP_DEVICE_COMPILE__ arm lets the host pass
 // (which also preprocesses this TU) through; any other device compile hits
 // the #error instead of silently building the wrong idiom.
-#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__) && !defined(__gfx1200__)
 #error "gemm_mq6g256v2_wmma_fp8 requires gfx1201"
 #endif
 

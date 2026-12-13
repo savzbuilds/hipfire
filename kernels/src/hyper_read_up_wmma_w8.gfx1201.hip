@@ -52,7 +52,7 @@
 #define HRW_SC_OFF (64 * HRW_LDW * 2 + 2 * HRW_LUT_SPAN * 4)   // byte offset of the scale table
 #define HRW_LDS_BYTES (HRW_SC_OFF + HRW_NB * 64 * 2)
 
-#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__) && !defined(__gfx1200__)
 #error "hyper_read_up_wmma_w8.gfx1201.hip: gfx1201 only"
 #endif
 

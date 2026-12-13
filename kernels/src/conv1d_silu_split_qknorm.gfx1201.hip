@@ -30,7 +30,7 @@
 // the hand decode (which uses the reference pair). Explicit fmaf with
 // contraction off makes the fused kernel produce the reference bytes. Other
 // arches keep the original expressions (their code objects are unchanged).
-#if defined(__gfx1201__) || defined(__gfx1100__) || defined(__gfx1151__)
+#if (defined(__gfx1201__) || defined(__gfx1200__)) || defined(__gfx1100__) || defined(__gfx1151__)
 #define HIPFIRE_CQN_REFERENCE_ORDER 1
 
 // conv1d_silu_split_f32 on these arches: fma(w0, s2, fma(w1, s1, fma(w3, x, w2*s0))).

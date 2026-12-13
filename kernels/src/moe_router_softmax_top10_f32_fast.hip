@@ -27,7 +27,7 @@
 #include <hip/hip_runtime.h>
 #include <math.h>
 
-#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1151__) && !defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1151__) && !defined(__gfx1201__) && !defined(__gfx1200__)
 #error "moe_router_softmax_top10_f32_fast.hip is gfx1151/gfx1201-only"
 #endif
 

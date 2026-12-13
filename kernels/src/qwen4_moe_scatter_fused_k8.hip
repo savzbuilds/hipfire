@@ -31,7 +31,7 @@
 
 // Phase 2 variant of the default entry: the block-wide scan on gfx1151 and gfx1201, the serial
 // thread-0 walk elsewhere. Both are integer sums, so counts and offsets are bytewise equal.
-#if defined(__gfx1151__) || defined(__gfx1201__)
+#if defined(__gfx1151__) || (defined(__gfx1201__) || defined(__gfx1200__))
 #define QWEN4_SCATTER_DEFAULT_SCAN true
 #else
 #define QWEN4_SCATTER_DEFAULT_SCAN false

@@ -181,7 +181,7 @@ static __device__ __forceinline__ float hipfire_bf16_to_f32_scalar(unsigned shor
 }
 #endif
 #ifdef HIPFIRE_KV_FP8_E4M3
-#if defined(__HIP_DEVICE_COMPILE__) && defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && (defined(__gfx1201__) || defined(__gfx1200__))
 // Hardware OCP E4M3FN decode on gfx1201: 2 codes per VALU via
 // __builtin_amdgcn_cvt_pk_f32_fp8(dword, sel) with sel = 0/1 selecting
 // bytes [1:0]/[3:2]. Bit-exact vs hipfire_fp8_e4m3_to_f32 for all 256

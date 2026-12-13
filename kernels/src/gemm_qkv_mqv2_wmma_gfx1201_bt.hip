@@ -21,7 +21,7 @@
 // Overwrite Y (not +=). Decode one half8 weight fragment per lane/kt; reuse
 // across the 8 independent N-tile accumulators.
 
-#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__) && !defined(__gfx1200__)
 #error "exact-gfx1201: gemm_qkv_mqv2_wmma_gfx1201_bt.hip requires --offload-arch=gfx1201"
 #endif
 

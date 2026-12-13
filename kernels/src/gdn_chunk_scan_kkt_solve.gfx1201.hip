@@ -133,7 +133,7 @@ __device__ __forceinline__ void gk_tile(int t, int& rb, int& cb) {
 // Exact gfx1201 stages the K chunk once with 16-byte loads, prefetches the
 // three gate/beta columns and moves A/zeroing in 16-byte units.  Every WMMA
 // operand, solve step and FP16 rounding is unchanged.
-#if defined(__gfx1201__)
+#if (defined(__gfx1201__) || defined(__gfx1200__))
 #define GK_G12_VEC 1
 #else
 #define GK_G12_VEC 0

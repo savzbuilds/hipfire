@@ -56,7 +56,7 @@ typedef _Float16 __attribute__((ext_vector_type(16))) sk_half16_t;
 typedef _Float16 __attribute__((ext_vector_type(8)))  sk_half8_t;
 typedef float    __attribute__((ext_vector_type(8)))  sk_float8_t;
 
-#if defined(__gfx1201__)
+#if (defined(__gfx1201__) || defined(__gfx1200__))
 typedef sk_half8_t sk_frag_t;
 #define SK_FRAG_OFFSET(kh) ((kh) * 8)
 #define SK_WMMA(a, b, c) __builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(a, b, c)
@@ -236,7 +236,7 @@ __device__ __forceinline__ void sk_lds_tile(
     }
 
     float* Yz = Y + (long long)blockIdx.z * B * M;
-#if defined(__gfx1201__)
+#if (defined(__gfx1201__) || defined(__gfx1200__))
     // Epilogue: lane (ml, kh) holds Y[n_wave + j*16 + ml][m_wave + i*16 + 8*kh + e].
     #pragma unroll
     for (int j = 0; j < WQ; j++) {
@@ -430,7 +430,7 @@ __device__ __forceinline__ void sk_lds_tile_bsr(
     }
 
     float* Yz = Y + (long long)blockIdx.z * B * M;
-#if defined(__gfx1201__)
+#if (defined(__gfx1201__) || defined(__gfx1200__))
     // Epilogue: lane (ml, kh) holds Y[n_wave + j*16 + ml][m_wave + i*16 + 8*kh + e].
     #pragma unroll
     for (int j = 0; j < WQ; j++) {
@@ -496,7 +496,7 @@ __device__ __forceinline__ void sk_lds_tile_bsr(
 // Scoped gfx1201 pitched entries: no split partials or reducer, ascending K.
 // lda/ldx are element pitches >= K and divisible by 16 for aligned half16 loads.
 // Existing packed global signatures and staging remain unchanged.
-#if defined(__gfx1201__)
+#if (defined(__gfx1201__) || defined(__gfx1200__))
 // Independent pitched staging keeps incumbent packed shader instantiations unchanged.
 template <int BM, int BN, int WP, int WQ, int KT>
 __device__ __forceinline__ void sk_ld_wmma_stage(
@@ -643,7 +643,7 @@ __device__ __forceinline__ void sk_lds_tile_ld(
     }
 
     float* Yz = Y + (long long)blockIdx.z * B * M;
-#if defined(__gfx1201__)
+#if (defined(__gfx1201__) || defined(__gfx1200__))
     // Epilogue: lane (ml, kh) holds Y[n_wave + j*16 + ml][m_wave + i*16 + 8*kh + e].
     #pragma unroll
     for (int j = 0; j < WQ; j++) {
@@ -739,7 +739,7 @@ SK_KERNEL(qwen4_wmma_lds_64_128_32_32_k64_p_s4,  64, 128, 2, 2, 64, true,  4)
 // splits, ascending 16-element substeps and fragment map, so every partial is bytewise
 // the p_s4 tile's.  R9700, 320 x 10240: 447 -> 384 us at B = 4096, 887 -> 714 at 8192
 // (qcal/release-0.4.1/hc-down-g0).  178 VGPRs, no scratch.
-#if defined(__gfx1201__)
+#if (defined(__gfx1201__) || defined(__gfx1200__))
 SK_KERNEL(qwen4_wmma_lds_160_80_32_80_k32_p_s4, 160,  80, 2, 5, 32, true,  4)
 #endif
 

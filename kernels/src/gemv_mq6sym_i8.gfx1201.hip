@@ -72,7 +72,7 @@
 #include <hip/hip_fp16.h>
 #include <stdint.h>
 
-#if defined(__gfx1201__)
+#if (defined(__gfx1201__) || defined(__gfx1200__))
 
 
 // Weight-load lookahead in 256-K groups (1 or 2); 1 measured faster at every cell.

@@ -31,7 +31,7 @@
 // word; sorted_slot_index / inverse_perm up to the order inside one expert's bucket.  Not for
 // recording / graph capture (the counter is one persistent buffer per Gpu; the host guards it).
 
-#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__) && !defined(__gfx1200__)
 #error "moe_route_scatter_wide.gfx1201.hip is gfx1201-only"
 #endif
 

@@ -225,14 +225,14 @@ typedef float   __attribute__((ext_vector_type(8)))  float8_t;
 typedef unsigned __attribute__((ext_vector_type(2))) u32x2_t;
 
 static __device__ __forceinline__ u32x2_t iu4_weight_staging_word(u32x2_t value) {
-#if defined(IU4_SYMMETRIC_FOLD) && defined(__gfx1201__)
+#if defined(IU4_SYMMETRIC_FOLD) && (defined(__gfx1201__) || defined(__gfx1200__))
     // Flip each uint4 code's sign bit so the signed WMMA consumes q-8.
     return value ^ (u32x2_t){0x88888888u, 0x88888888u};
 #else
     return value;
 #endif
 }
-#if defined(IU4_SYMMETRIC_FOLD) && defined(__gfx1201__)
+#if defined(IU4_SYMMETRIC_FOLD) && (defined(__gfx1201__) || defined(__gfx1200__))
 #define IU4_WEIGHT_SIGNED true
 #else
 #define IU4_WEIGHT_SIGNED false
@@ -254,7 +254,7 @@ static __device__ __forceinline__ u32x2_t iu4_weight_staging_word(u32x2_t value)
         const float iu4_fold_term_ = __fmaf_rn(iu4_fold_t2_, (float)(s_i32), iu4_fold_p_); \
         (sum_lvalue) = __fadd_rn((sum_lvalue), iu4_fold_term_); \
     } while (0)
-#if defined(__gfx1201__)
+#if (defined(__gfx1201__) || defined(__gfx1200__))
 // IU4_FOLD_RN_PAIR — gfx1201 VOPD fold pairing (exact-arithmetic form 1).
 // Two independent j-components through the pinned IU4_FOLD_RN DAG with
 // stages interleaved pairwise (t1_0,t1_1 then p_0,p_1 ...) so the backend
@@ -282,7 +282,7 @@ static __device__ __forceinline__ float2 iu4_fold_rn_pair(
     out.y = __fadd_rn(sum1, term_1);
     return out;
 }
-#if defined(IU4_SYMMETRIC_FOLD) && defined(__gfx1201__)
+#if defined(IU4_SYMMETRIC_FOLD) && (defined(__gfx1201__) || defined(__gfx1200__))
 static __device__ __forceinline__ float2 iu4_symmetric_fold_rn_pair(
     float sum0, float sum1,
     float sc0, float sc1,
@@ -790,14 +790,14 @@ static __device__ __forceinline__ void gemm_mq4g256v2_residual_mmq_iu4_gfx12_bod
                 #pragma unroll
                 for (int rg = 0; rg < 2; rg++) {
                     float sc_row[8];
-#if !defined(IU4_SYMMETRIC_FOLD) || !defined(__gfx1201__)
+#if !defined(IU4_SYMMETRIC_FOLD) || !defined(__gfx1201__) && !defined(__gfx1200__)
                     float zp_row[8];
 #endif
                     #pragma unroll
                     for (int j = 0; j < 8; j++) {
                         const unsigned jbase = (unsigned)(wave_row0 + rg * 16 + 8 * k_grp + j) * 8u;
                         sc_row[j] = *(const float*)(sz_lds + jbase);
-#if !defined(IU4_SYMMETRIC_FOLD) || !defined(__gfx1201__)
+#if !defined(IU4_SYMMETRIC_FOLD) || !defined(__gfx1201__) && !defined(__gfx1200__)
                         zp_row[j] = *(const float*)(sz_lds + jbase + 4u);
 #endif
                     }
@@ -806,7 +806,7 @@ static __device__ __forceinline__ void gemm_mq4g256v2_residual_mmq_iu4_gfx12_bod
                         int* acc_i = (int*)&cacc[nb][rg];
                         const unsigned tbase = (unsigned)(wave_tok0 + nb * 16 + m_lane) * 8u;
                         const float d_x = *(const float*)(ds_lds + tbase);
-#if defined(IU4_SYMMETRIC_FOLD) && defined(__gfx1201__)
+#if defined(IU4_SYMMETRIC_FOLD) && (defined(__gfx1201__) || defined(__gfx1200__))
                         #pragma unroll
                         for (int j = 0; j < 8; j += 2) {
                             const float2 pair = iu4_symmetric_fold_rn_pair(
@@ -818,7 +818,7 @@ static __device__ __forceinline__ void gemm_mq4g256v2_residual_mmq_iu4_gfx12_bod
                         }
 #else
                         const int s_x = *(const int*)(ds_lds + tbase + 4u);
-#if defined(__gfx1201__)
+#if (defined(__gfx1201__) || defined(__gfx1200__))
                         // Paired fold: same values, same DAG as IU4_FOLD_RN;
                         // sf hoisted (the int sum is loop-invariant, the
                         // compiler CSEs the baseline's per-j conversion to

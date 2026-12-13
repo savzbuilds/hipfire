@@ -25,7 +25,7 @@
 //
 // Launch: grid [1,1,1], block [256,1,1], dynamic LDS = n_experts * 4.
 
-#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__)
+#if defined(__HIP_DEVICE_COMPILE__) && !defined(__gfx1201__) && !defined(__gfx1200__)
 #error "moe_route_scatter_k8_wave.gfx1201.hip is gfx1201-only"
 #endif
 

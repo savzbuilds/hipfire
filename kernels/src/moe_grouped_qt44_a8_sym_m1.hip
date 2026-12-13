@@ -34,7 +34,7 @@
 #include <hip/hip_runtime.h>
 #include <stdint.h>
 
-#if !defined(__gfx1100__) && !defined(__gfx1151__) && !defined(__gfx1201__) && defined(__HIP_DEVICE_COMPILE__)
+#if !defined(__gfx1100__) && !defined(__gfx1151__) && !defined(__gfx1201__) && !defined(__gfx1200__) && defined(__HIP_DEVICE_COMPILE__)
 #error "moe_grouped_qt44_a8_sym_m1.hip is gfx1100 / gfx1151 / gfx1201 only"
 #endif
 
@@ -137,7 +137,7 @@ __device__ __forceinline__ void m1_body(const unsigned long long* __restrict__ e
             unsigned w0 = f ? cur.p[1].x : cur.p[0].x;
             unsigned w1 = f ? cur.p[1].y : cur.p[0].y;
             int lo, hi;
-#if defined(__gfx1201__)
+#if (defined(__gfx1201__) || defined(__gfx1200__))
             if (PL != 3) {  // planted 3 on gfx1201: the signed recentering (u ^ 8) is lost
                 w0 ^= 0x88888888u;
                 w1 ^= 0x88888888u;
@@ -166,7 +166,7 @@ __device__ __forceinline__ void m1_body(const unsigned long long* __restrict__ e
             c = m1_xmask_add<0x161>(c);
             c = m1_xmask_add<0x162>(c);
             c = m1_xmask_add<0x164>(c);
-#if !defined(__gfx1201__)
+#if !defined(__gfx1201__) && !defined(__gfx1200__)
             if (PL != 3) c -= 8 * *(const int*)(lds + PAY + H * 4 + h * 4);
 #endif
             const float d = *(const float*)(lds + PAY + h * 4);
