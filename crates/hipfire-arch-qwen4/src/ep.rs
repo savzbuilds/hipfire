@@ -2047,7 +2047,7 @@ impl Qwen4Bundle {
         // 2d. Trunk shard (`HIPFIRE_QWEN4_EP_TRUNK_SHARD`): every rank allocates its fused
         // all-reduce mailbox (fine-grained, before P2P is enabled below).
         let ar_hc: Option<Arc<ArHcExchange>> =
-            if crate::weights::trunk_shard::trunk_shard_requested() {
+            if crate::weights::trunk_shard::trunk_shard_requested_for(&self.config) {
                 if ranks != 2 {
                     return Err(release_rank0(
                         gpu,
