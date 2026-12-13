@@ -4937,11 +4937,20 @@ impl Gpu {
         if !tables.is_complete() {
             return refuse("a table address is null");
         }
-        self.ensure_embedded_kernel(
-            QWEN4_EP_OWNER_ASSIGN_PM_MODULE,
-            kernels::QWEN4_EP_OWNER_ASSIGN_PM_GFX1201,
-            QWEN4_EP_OWNER_ASSIGN_PM_SYMBOL,
-        )?;
+        let (oa_mod, oa_img, oa_sym) = if self.arch == "gfx1200" {
+            (
+                "qwen4_ep_owner_assign_pm_gfx1200",
+                kernels::QWEN4_EP_OWNER_ASSIGN_PM_GFX1200,
+                "qwen4_ep_owner_assign_pm_gfx1200",
+            )
+        } else {
+            (
+                QWEN4_EP_OWNER_ASSIGN_PM_MODULE,
+                kernels::QWEN4_EP_OWNER_ASSIGN_PM_GFX1201,
+                QWEN4_EP_OWNER_ASSIGN_PM_SYMBOL,
+            )
+        };
+        self.ensure_embedded_kernel(oa_mod, oa_img, oa_sym)?;
         let ids = topk_indices.buf.as_ptr();
         let full_gate_up = tables.full_gate_up as *mut c_void;
         let full_down = tables.full_down as *mut c_void;
@@ -4967,14 +4976,9 @@ impl Gpu {
             &self_i32 as *const _ as *mut c_void,
         ];
         let bytes = QWEN4_EP_OWNER_EXPERTS * 8 * 4 + slots * 8;
-        let timer = crate::profile::begin_timer(
-            &self.hip,
-            "elementwise",
-            QWEN4_EP_OWNER_ASSIGN_PM_SYMBOL,
-            bytes,
-        );
+        let timer = crate::profile::begin_timer(&self.hip, "elementwise", oa_sym, bytes);
         let result = self.launch_maybe_blob(
-            QWEN4_EP_OWNER_ASSIGN_PM_SYMBOL,
+            oa_sym,
             [1, 1, 1],
             [QWEN4_EP_OWNER_EXPERTS as u32, 1, 1],
             0,
@@ -5055,11 +5059,20 @@ impl Gpu {
         if !tables.is_complete() {
             return refuse("a table address is null");
         }
-        self.ensure_embedded_kernel(
-            QWEN4_EP_OWNER_ASSIGN_PINNED_PM_MODULE,
-            kernels::QWEN4_EP_OWNER_ASSIGN_PINNED_PM_GFX1201,
-            QWEN4_EP_OWNER_ASSIGN_PINNED_PM_SYMBOL,
-        )?;
+        let (oap_mod, oap_img, oap_sym) = if self.arch == "gfx1200" {
+            (
+                "qwen4_ep_owner_assign_pinned_pm_gfx1200",
+                kernels::QWEN4_EP_OWNER_ASSIGN_PINNED_PM_GFX1200,
+                "qwen4_ep_owner_assign_pinned_pm_gfx1200",
+            )
+        } else {
+            (
+                QWEN4_EP_OWNER_ASSIGN_PINNED_PM_MODULE,
+                kernels::QWEN4_EP_OWNER_ASSIGN_PINNED_PM_GFX1201,
+                QWEN4_EP_OWNER_ASSIGN_PINNED_PM_SYMBOL,
+            )
+        };
+        self.ensure_embedded_kernel(oap_mod, oap_img, oap_sym)?;
         let ids = topk_indices.buf.as_ptr();
         let full_gate_up = tables.full_gate_up as *mut c_void;
         let full_down = tables.full_down as *mut c_void;
@@ -5087,14 +5100,9 @@ impl Gpu {
             &pins_ptr as *const _ as *mut c_void,
         ];
         let bytes = QWEN4_EP_OWNER_EXPERTS * 9 * 4 + slots * 8;
-        let timer = crate::profile::begin_timer(
-            &self.hip,
-            "elementwise",
-            QWEN4_EP_OWNER_ASSIGN_PINNED_PM_SYMBOL,
-            bytes,
-        );
+        let timer = crate::profile::begin_timer(&self.hip, "elementwise", oap_sym, bytes);
         let result = self.launch_maybe_blob(
-            QWEN4_EP_OWNER_ASSIGN_PINNED_PM_SYMBOL,
+            oap_sym,
             [1, 1, 1],
             [QWEN4_EP_OWNER_EXPERTS as u32, 1, 1],
             0,
@@ -5144,7 +5152,7 @@ pub const QWEN4_EP_OWNER_ASSIGN_PINNED_PM_SYMBOL: &str = "qwen4_ep_owner_assign_
 /// The balanced-ownership kernel ships as a gfx1201 builder module only
 /// (expert parallelism is a gfx1201 feature); every other device refuses.
 pub fn qwen4_ep_owner_assign_pm_arch(arch: &str) -> bool {
-    arch == "gfx1201"
+    matches!(arch, "gfx1201" | "gfx1200")
 }
 
 /// Largest rank count the certified balanced-ownership kernel covers (its
@@ -5172,6 +5180,8 @@ pub const EP_TILE_PULL_PM_GFX1100_SYMBOL: &str = "ep_gather_grouped_rows_by_tile
 /// 104-byte kernarg).
 pub const EP_TILE_PULL_N8_PM_GFX1201_SYMBOL: &str =
     "ep_gather_grouped_rows_by_tile_owner_n8_pm_gfx1201";
+pub const EP_TILE_PULL_N8_PM_GFX1200_SYMBOL: &str =
+    "ep_gather_grouped_rows_by_tile_owner_n8_pm_gfx1200";
 pub const EP_TILE_PULL_N8_PM_GFX1100_SYMBOL: &str =
     "ep_gather_grouped_rows_by_tile_owner_n8_pm_gfx1100";
 /// Largest rank count of the tile pull (the N8 kernarg's source slots).
@@ -5189,6 +5199,10 @@ fn ep_tile_mask_kernel(arch: &str) -> Option<(&'static [u8], &'static str)> {
         "gfx1201" => Some((
             kernels::EP_TILE_MASK_PM_GFX1201,
             EP_TILE_MASK_PM_GFX1201_SYMBOL,
+        )),
+        "gfx1200" => Some((
+            kernels::EP_TILE_MASK_PM_GFX1200,
+            EP_TILE_MASK_PM_GFX1200_SYMBOL,
         )),
         "gfx1100" => Some((
             kernels::EP_TILE_MASK_PM_GFX1100,
@@ -5217,6 +5231,10 @@ fn ep_tile_pull_kernel(arch: &str, ranks: usize) -> Option<(&'static [u8], &'sta
         ("gfx1201", false) => Some((
             kernels::EP_TILE_PULL_N8_PM_GFX1201,
             EP_TILE_PULL_N8_PM_GFX1201_SYMBOL,
+        )),
+        ("gfx1200", false) => Some((
+            kernels::EP_TILE_PULL_N8_PM_GFX1200,
+            EP_TILE_PULL_N8_PM_GFX1200_SYMBOL,
         )),
         ("gfx1100", false) => Some((
             kernels::EP_TILE_PULL_N8_PM_GFX1100,
@@ -5802,8 +5820,8 @@ mod owner_map_tests {
     #[test]
     fn the_builder_kernel_is_gfx1201_only() {
         assert!(qwen4_ep_owner_assign_pm_arch("gfx1201"));
+        assert!(qwen4_ep_owner_assign_pm_arch("gfx1200"));
         for arch in [
-            "gfx1200",
             "gfx1100",
             "gfx1101",
             "gfx1150",
@@ -7206,17 +7224,22 @@ mod ep_tile_tests {
 
     #[test]
     fn arch_gate_and_kernel_selection() {
-        assert!(ep_tile_pm_arch("gfx1100") && ep_tile_pm_arch("gfx1201"));
-        for arch in ["gfx1200", "gfx1151", "gfx1101", "gfx942", "gfx11", ""] {
+        assert!(
+            ep_tile_pm_arch("gfx1100")
+                && ep_tile_pm_arch("gfx1201")
+                && ep_tile_pm_arch("gfx1200")
+        );
+        for arch in ["gfx1151", "gfx1101", "gfx942", "gfx11", ""] {
             assert!(!ep_tile_pm_arch(arch), "{arch:?}");
             assert!(
                 ep_tile_mask_kernel(arch).is_none() && ep_tile_pull_kernel(arch, 2).is_none(),
                 "{arch:?}"
             );
         }
-        // The owner assignment stays gfx1201-only.
         assert!(
-            qwen4_ep_owner_assign_pm_arch("gfx1201") && !qwen4_ep_owner_assign_pm_arch("gfx1100")
+            qwen4_ep_owner_assign_pm_arch("gfx1201")
+                && qwen4_ep_owner_assign_pm_arch("gfx1200")
+                && !qwen4_ep_owner_assign_pm_arch("gfx1100")
         );
         for (arch, mask, two, n8) in [
             (

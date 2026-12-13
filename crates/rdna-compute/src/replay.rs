@@ -1201,6 +1201,7 @@ fn pointer_effects(kernel: &str) -> Option<Vec<PointerEffect>> {
             | "moe_down_combine_grouped_bf16in_pm_gfx1151"
             | "moe_down_combine_grouped_bf16in_pm_gfx1150"
             | "moe_down_combine_grouped_bf16in_v2_pm_gfx1201"
+            | "moe_down_combine_grouped_bf16in_v2_pm_gfx1200"
     ) {
         return Some(vec![read(0), read(8), read(16), write(24)]);
     }
@@ -2305,6 +2306,7 @@ fn expected_kernarg_bytes(kernel: &str) -> Option<usize> {
             | "moe_down_combine_grouped_bf16in_pm_gfx1151"
             | "moe_down_combine_grouped_bf16in_pm_gfx1150"
             | "moe_down_combine_grouped_bf16in_v2_pm_gfx1201"
+            | "moe_down_combine_grouped_bf16in_v2_pm_gfx1200"
     ) {
         return Some(48);
     }

@@ -1788,12 +1788,49 @@ const fn mq6_x4_pm_gfx1201_entry(
     n: usize,
     batch_tile: usize,
 ) -> (&'static str, usize, u32, usize) {
+    mq6_x4_pm_entry("gfx1201", m, n, batch_tile)
+}
+
+const fn mq6_x4_pm_entry(
+    arch: &str,
+    m: usize,
+    n: usize,
+    batch_tile: usize,
+) -> (&'static str, usize, u32, usize) {
+    let is_1200 = matches!(arch.as_bytes(), b"gfx1200");
     if m <= 64 {
-        ("qwen4_mq6_x4_pm_gfx1201_w4", 64, 128, batch_tile)
+        (
+            if is_1200 {
+                "qwen4_mq6_x4_pm_gfx1200_w4"
+            } else {
+                "qwen4_mq6_x4_pm_gfx1201_w4"
+            },
+            64,
+            128,
+            batch_tile,
+        )
     } else if mq6_x4_pm_gfx1201_w16_shape(m, n) {
-        ("qwen4_mq6_x4_pm_gfx1201_w16", 256, 512, batch_tile)
+        (
+            if is_1200 {
+                "qwen4_mq6_x4_pm_gfx1200_w16"
+            } else {
+                "qwen4_mq6_x4_pm_gfx1201_w16"
+            },
+            256,
+            512,
+            batch_tile,
+        )
     } else {
-        ("qwen4_mq6_x4_pm_gfx1201_w8", 128, 256, batch_tile)
+        (
+            if is_1200 {
+                "qwen4_mq6_x4_pm_gfx1200_w8"
+            } else {
+                "qwen4_mq6_x4_pm_gfx1201_w8"
+            },
+            128,
+            256,
+            batch_tile,
+        )
     }
 }
 
@@ -43329,7 +43366,7 @@ impl Gpu {
             && xlds
             && overwrite
             && gfx12
-            && self.arch.as_str() == "gfx1201"
+            && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
             && y.dtype != DType::BF16
             && halo.is_none();
         let use_pm = pm1151 || pm1201;
@@ -43339,7 +43376,7 @@ impl Gpu {
                 ("qwen4_mq6_x4_pm_gfx1151_w8_bf16out", 128, 256, batch_tile)
             }
             None if pm1151 => ("qwen4_mq6_x4_pm_gfx1151_w8", 128, 256, batch_tile),
-            None if pm1201 => mq6_x4_pm_gfx1201_entry(m, batch_size, batch_tile),
+            None if pm1201 => mq6_x4_pm_entry(&self.arch, m, batch_size, batch_tile),
             None => (func_name, rows_per_block, block, batch_tile),
         };
         let group_bytes: usize = match bits {
@@ -43371,6 +43408,12 @@ impl Gpu {
             self.ensure_embedded_kernel(
                 "qwen4_mq6_x4_pm_gfx1151",
                 kernels::QWEN4_MQ6_X4_PM_GFX1151,
+                func_name,
+            )?;
+        } else if pm1201 && self.arch == "gfx1200" {
+            self.ensure_embedded_kernel(
+                "qwen4_mq6_x4_pm_gfx1200",
+                kernels::QWEN4_MQ6_X4_PM_GFX1200,
                 func_name,
             )?;
         } else if pm1201 {
@@ -51424,17 +51467,24 @@ const QWEN4_MOE_SYM_CHECK: &str = "qwen4_moe_sym_check_gfx1151";
 /// Module key of the grouped-position down twins (`kernels::QWEN4_MOE_DOWN_GP_PM_GFX1201`: the grouped
 /// producer `moe_rotate_i4_gp_pm_gfx1201` plus `qwen4_moe_down_iu4_sym_gp_pm_gfx1201_nt{4,8}`).
 pub(crate) const QWEN4_MOE_DOWN_GP_PM_MODULE: &str = "qwen4_moe_down_gp_pm_gfx1201";
+pub(crate) const QWEN4_MOE_DOWN_GP_PM_MODULE_GFX1200: &str = "qwen4_moe_down_gp_pm_gfx1200";
 /// The entry a down launch runs: `func` itself, or with a grouped-position plane its `..._gp` twin
 /// (NT8 for the host-mapped width, NT4 otherwise).
 fn qwen4_moe_down_gp_entry(func: &'static str, grouped_plane: bool) -> &'static str {
     // DESIGN F1: a planar entry (`..._sym_p_pm_...`) takes the planar grouped-position twin.
     let planar = func.contains("_sym_p_pm_");
-    match (grouped_plane, func.ends_with("_nt8"), planar) {
-        (false, _, _) => func,
-        (true, true, false) => QWEN4_MOE_DOWN_GP_PM_ENTRIES[1],
-        (true, false, false) => QWEN4_MOE_DOWN_GP_PM_ENTRIES[0],
-        (true, true, true) => QWEN4_MOE_DOWN_GP_P_PM_ENTRIES[1],
-        (true, false, true) => QWEN4_MOE_DOWN_GP_P_PM_ENTRIES[0],
+    let gfx1200 = func.contains("_gfx1200");
+    let nt8 = func.ends_with("_nt8");
+    match (grouped_plane, gfx1200, nt8, planar) {
+        (false, _, _, _) => func,
+        (true, false, true, false) => QWEN4_MOE_DOWN_GP_PM_ENTRIES[1],
+        (true, false, false, false) => QWEN4_MOE_DOWN_GP_PM_ENTRIES[0],
+        (true, false, true, true) => QWEN4_MOE_DOWN_GP_P_PM_ENTRIES[1],
+        (true, false, false, true) => QWEN4_MOE_DOWN_GP_P_PM_ENTRIES[0],
+        (true, true, true, false) => QWEN4_MOE_DOWN_GP_PM_ENTRIES_GFX1200[1],
+        (true, true, false, false) => QWEN4_MOE_DOWN_GP_PM_ENTRIES_GFX1200[0],
+        (true, true, true, true) => QWEN4_MOE_DOWN_GP_P_PM_ENTRIES_GFX1200[1],
+        (true, true, false, true) => QWEN4_MOE_DOWN_GP_P_PM_ENTRIES_GFX1200[0],
     }
 }
 
@@ -51444,10 +51494,20 @@ fn qwen4_moe_down_gp_image(
     kernel: &MoeSymIu4Kernel,
     grouped_plane: bool,
 ) -> (&'static str, &'static [u8]) {
-    if grouped_plane && kernel.module == QWEN4_MOE_SYM_P_PM_MODULE_GFX1201 {
+    if grouped_plane && kernel.module == QWEN4_MOE_SYM_P_PM_MODULE_GFX1200 {
+        (
+            QWEN4_MOE_DOWN_GP_P_PM_MODULE_GFX1200,
+            kernels::QWEN4_MOE_DOWN_GP_P_PM_GFX1200,
+        )
+    } else if grouped_plane && kernel.module == QWEN4_MOE_SYM_P_PM_MODULE_GFX1201 {
         (
             QWEN4_MOE_DOWN_GP_P_PM_MODULE,
             kernels::QWEN4_MOE_DOWN_GP_P_PM_GFX1201,
+        )
+    } else if grouped_plane && kernel.arch == "gfx1200" {
+        (
+            QWEN4_MOE_DOWN_GP_PM_MODULE_GFX1200,
+            kernels::QWEN4_MOE_DOWN_GP_PM_GFX1200,
         )
     } else if grouped_plane {
         (
@@ -51463,6 +51523,10 @@ fn qwen4_moe_down_gp_image(
 pub(crate) const QWEN4_MOE_DOWN_GP_PM_ENTRIES: [&str; 2] = [
     "qwen4_moe_down_iu4_sym_gp_pm_gfx1201_nt4",
     "qwen4_moe_down_iu4_sym_gp_pm_gfx1201_nt8",
+];
+pub(crate) const QWEN4_MOE_DOWN_GP_PM_ENTRIES_GFX1200: [&str; 2] = [
+    "qwen4_moe_down_iu4_sym_gp_pm_gfx1200_nt4",
+    "qwen4_moe_down_iu4_sym_gp_pm_gfx1200_nt8",
 ];
 const QWEN4_MOE_SYM_CHECK_GFX1201_MODULE: &str = "qwen4_moe_sym_check_gfx1201";
 const QWEN4_MOE_SYM_PM_MODULE: [&str; 3] = [
@@ -51488,7 +51552,7 @@ const QWEN4_MOE_SYM_PM_GATE_UP: [[&str; 2]; 3] = [
     ],
     [
         "qwen4_moe_gate_up_silu_iu4_sym_pm_gfx1200_nt4",
-        "qwen4_moe_gate_up_silu_iu4_sym_pm_gfx1200_nt4",
+        "qwen4_moe_gate_up_silu_iu4_sym_pm_gfx1200_nt8",
     ],
 ];
 const QWEN4_MOE_SYM_PM_DOWN: [[&str; 2]; 3] = [
@@ -51502,7 +51566,7 @@ const QWEN4_MOE_SYM_PM_DOWN: [[&str; 2]; 3] = [
     ],
     [
         "qwen4_moe_down_iu4_sym_pm_gfx1200_nt4",
-        "qwen4_moe_down_iu4_sym_pm_gfx1200_nt4",
+        "qwen4_moe_down_iu4_sym_pm_gfx1200_nt8",
     ],
 ];
 
@@ -51555,7 +51619,7 @@ pub(crate) fn qwen4_moe_sym_nt8_selected(
             crate::prefill_route_capabilities::PrefillRoute::MoeIu4WideTiles,
         )
         && qwen4_moe_sym_wide_shape(total_slots, n_experts);
-    arch == "gfx1201" && (host_mapped || wide)
+    matches!(arch, "gfx1201" | "gfx1200") && (host_mapped || wide)
 }
 
 /// `[gate_up_nt8, down_nt8]` for one grouped call: the width of each GEMM's entry as the launchers
@@ -52325,9 +52389,9 @@ static MOE_SYM_IU4_KERNELS: [MoeSymIu4Kernel; 5] = [
             [QWEN4_MOE_SYM_PM_GATE_UP[2][0], QWEN4_MOE_SYM_PM_DOWN[2][0]],
             [QWEN4_MOE_SYM_PM_GATE_UP[2][1], QWEN4_MOE_SYM_PM_DOWN[2][1]],
         ],
-        tiles_per_cta: [4, 4],
+        tiles_per_cta: [4, 8],
         block_threads: [128, 128],
-        lds_bytes: [[8192, 0], [8192, 0]],
+        lds_bytes: [[8192, 0], [16384, 0]],
         max_slots: QWEN4_MOE_SYM_PM_MAX_SLOTS,
         down_row_repeat: None,
         gate_producer: MoeSymIu4GateProducer {
@@ -52338,19 +52402,56 @@ static MOE_SYM_IU4_KERNELS: [MoeSymIu4Kernel; 5] = [
             module: QWEN4_MOE_ROTATE128_I4,
         },
         checker: moe_sym_iu4_checker_gfx1200,
-        default_requested: false,
+        default_requested: true,
     },
 ];
 
 /// Module key of the drop-zero planar IU4 bundle (DESIGN F1, `kernels::QWEN4_MOE_IU4_SYM_P_PM_GFX1201`).
 pub(crate) const QWEN4_MOE_SYM_P_PM_MODULE_GFX1201: &str = "qwen4_moe_iu4_sym_p_pm_gfx1201";
+pub(crate) const QWEN4_MOE_SYM_P_PM_MODULE_GFX1200: &str = "qwen4_moe_iu4_sym_p_pm_gfx1200";
 /// Module key of the drop-zero planar grouped-position down bundle.
 pub(crate) const QWEN4_MOE_DOWN_GP_P_PM_MODULE: &str = "qwen4_moe_down_gp_p_pm_gfx1201";
+pub(crate) const QWEN4_MOE_DOWN_GP_P_PM_MODULE_GFX1200: &str = "qwen4_moe_down_gp_p_pm_gfx1200";
 /// Grouped-position down entries `[nt4, nt8]` of [`QWEN4_MOE_DOWN_GP_P_PM_MODULE`].
 pub(crate) const QWEN4_MOE_DOWN_GP_P_PM_ENTRIES: [&str; 2] = [
     "qwen4_moe_down_iu4_sym_p_gp_pm_gfx1201_nt4",
     "qwen4_moe_down_iu4_sym_p_gp_pm_gfx1201_nt8",
 ];
+pub(crate) const QWEN4_MOE_DOWN_GP_P_PM_ENTRIES_GFX1200: [&str; 2] = [
+    "qwen4_moe_down_iu4_sym_p_gp_pm_gfx1200_nt4",
+    "qwen4_moe_down_iu4_sym_p_gp_pm_gfx1200_nt8",
+];
+
+static MOE_SYM_IU4_GFX1200_MQ4_PLANAR: MoeSymIu4Kernel = MoeSymIu4Kernel {
+    arch: "gfx1200",
+    qt: crate::expert_capabilities::QT_MQ4_XTS,
+    module: QWEN4_MOE_SYM_P_PM_MODULE_GFX1200,
+    image: kernels::QWEN4_MOE_IU4_SYM_P_PM_GFX1200,
+    entries: [
+        [
+            "qwen4_moe_gate_up_silu_iu4_sym_p_pm_gfx1200_nt4",
+            "qwen4_moe_down_iu4_sym_p_pm_gfx1200_nt4",
+        ],
+        [
+            "qwen4_moe_gate_up_silu_iu4_sym_p_pm_gfx1200_nt8",
+            "qwen4_moe_down_iu4_sym_p_pm_gfx1200_nt8",
+        ],
+    ],
+    tiles_per_cta: [4, 8],
+    block_threads: [128, 128],
+    lds_bytes: [[8192, 0], [16384, 0]],
+    max_slots: QWEN4_MOE_SYM_PM_MAX_SLOTS,
+    down_row_repeat: None,
+    gate_producer: MoeSymIu4GateProducer {
+        module: "mq_rotate_x_i4",
+        require_c2: false,
+    },
+    down_producer: MoeSymIu4DownProducer::Hipcc {
+        module: QWEN4_MOE_ROTATE128_I4,
+    },
+    checker: moe_sym_iu4_checker_gfx1200,
+    default_requested: true,
+};
 
 /// The gfx1201 aggregate symmetric-IU4 descriptor for drop-zero planar experts (DESIGN F1): the
 /// shipped gfx1201 row with the planar module, image and entries. Same 64-byte ABI, tiles, block
@@ -53003,8 +53104,12 @@ impl Gpu {
     pub fn qwen4_moe_sym_kernel(&self) -> Option<&'static MoeSymIu4Kernel> {
         let kernel = moe_sym_iu4_kernel(&self.arch_caps, crate::expert_capabilities::QT_MQ4_XTS)?;
         if self.mq4_experts_planar {
-            // DESIGN F1: drop-zero planar experts run the planar PM bundle (gfx1201 only).
-            return (kernel.arch == "gfx1201").then_some(&MOE_SYM_IU4_GFX1201_MQ4_PLANAR);
+            // DESIGN F1: drop-zero planar experts run the planar PM bundle (gfx1201 / gfx1200).
+            return match kernel.arch {
+                "gfx1201" => Some(&MOE_SYM_IU4_GFX1201_MQ4_PLANAR),
+                "gfx1200" => Some(&MOE_SYM_IU4_GFX1200_MQ4_PLANAR),
+                _ => None,
+            };
         }
         Some(kernel)
     }
@@ -53271,9 +53376,9 @@ impl Gpu {
     /// Whether the grouped-position down plane can be consumed here: exact gfx1201 with the builder
     /// MQ4 descriptor's NT4/NT8 down entries selected (the `..._gp` twins are of those entries).
     pub fn qwen4_moe_down_gp_available(&self) -> bool {
-        self.arch == "gfx1201"
+        matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
             && self.qwen4_moe_sym_kernel().is_some_and(|kernel| {
-                kernel.arch == "gfx1201"
+                matches!(kernel.arch, "gfx1201" | "gfx1200")
                     && kernel.tiles_per_cta[0] != 1
                     && kernel.tiles_per_cta[1] != 1
             })
@@ -58747,7 +58852,7 @@ mod route_selector_tests {
     #[test]
     fn moe_sym_iu4_capability_artifact_closure() {
         use crate::kernel_registry::entries;
-        let contracts: [(&str, &str); 14] = [
+        let contracts: [(&str, &str); 16] = [
             (
                 "qwen4_moe_gate_up_silu_iu4_sym_pm_gfx1100",
                 include_str!(
@@ -58830,6 +58935,18 @@ mod route_selector_tests {
                 "qwen4_moe_down_iu4_sym_pm_gfx1200_nt4",
                 include_str!(
                     "../../peacemaker-isa/kernels/qwen4_moe_sym.gfx1200.down_nt4.contract.json"
+                ),
+            ),
+            (
+                "qwen4_moe_gate_up_silu_iu4_sym_pm_gfx1200_nt8",
+                include_str!(
+                    "../../peacemaker-isa/kernels/qwen4_moe_sym.gfx1200.gate_up_nt8.contract.json"
+                ),
+            ),
+            (
+                "qwen4_moe_down_iu4_sym_pm_gfx1200_nt8",
+                include_str!(
+                    "../../peacemaker-isa/kernels/qwen4_moe_sym.gfx1200.down_nt8.contract.json"
                 ),
             ),
         ];

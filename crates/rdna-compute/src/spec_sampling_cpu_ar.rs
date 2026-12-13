@@ -234,6 +234,14 @@ fn pm_images(arch: &str) -> Option<PmImages> {
             accept_image: crate::kernels::SPEC_ACCEPT_ORDERED_PM_GFX1201,
             accept_symbol: "spec_accept_ordered_u32_pm_gfx1201",
         }),
+        "gfx1200" => Some(PmImages {
+            rows_module: "spec_sampling_rows_parallel_pm_gfx1200",
+            rows_image: crate::kernels::SPEC_SAMPLING_ROWS_PARALLEL_PM_GFX1200,
+            rows_symbol: "spec_cpu_ar_rows_parallel_f32_pm_gfx1200",
+            accept_module: "spec_accept_ordered_pm_gfx1200",
+            accept_image: crate::kernels::SPEC_ACCEPT_ORDERED_PM_GFX1200,
+            accept_symbol: "spec_accept_ordered_u32_pm_gfx1200",
+        }),
         _ => None,
     }
 }

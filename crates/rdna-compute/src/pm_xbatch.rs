@@ -113,6 +113,32 @@ static MULTIROW: PmObject = PmObject {
 
 static MULTIROW_VERIFIED: LazyLock<Result<(), String>> = LazyLock::new(|| MULTIROW.verify());
 
+static PLAIN_GFX1200: PmObject = PmObject {
+    module: "gemv_hfq4g256_xbatch_mq4v2_pm_gfx1200",
+    symbol: "gemv_mq4g256v2_xbatch_pm",
+    image: include_bytes!(
+        "../../../kernels/pm-decode/gfx1200/gemv_hfq4g256_xbatch_mq4v2.hxaco"
+    ),
+    sha256: "bb3c991fff10018a1c4e4ce6826b62ac53bd1b86a0f48957f1bf98382a4ed9cc",
+    rows_per_workgroup: None,
+};
+
+static PLAIN_GFX1200_VERIFIED: LazyLock<Result<(), String>> =
+    LazyLock::new(|| PLAIN_GFX1200.verify());
+
+static RESIDUAL_GFX1200: PmObject = PmObject {
+    module: "gemv_hfq4g256_residual_xbatch_mq4v2_pm_gfx1200",
+    symbol: "gemv_mq4g256v2_residual_xbatch",
+    image: include_bytes!(
+        "../../../kernels/pm-decode/gfx1200/gemv_hfq4g256_residual_xbatch_mq4v2.co"
+    ),
+    sha256: "b725fc5224ba366b5b4b62070007cc3d2c7933b2a19e8a4f88800d58eea21083",
+    rows_per_workgroup: None,
+};
+
+static RESIDUAL_GFX1200_VERIFIED: LazyLock<Result<(), String>> =
+    LazyLock::new(|| RESIDUAL_GFX1200.verify());
+
 /// The embedded objects as closed-route plan entries: `(module, image,
 /// symbol)`, preloaded at model load so the VMM exact route never loads a
 /// module after the route is sealed. Their digests are checked again at
@@ -128,10 +154,29 @@ pub(crate) fn route_objects() -> [(&'static str, &'static [u8], &'static [&'stat
     ]
 }
 
+pub(crate) fn route_objects_for_arch(
+    arch: &str,
+) -> Vec<(&'static str, &'static [u8], &'static [&'static str])> {
+    const PLAIN_SYMBOLS: &[&str] = &["gemv_mq4g256v2_xbatch_pm"];
+    const RESIDUAL_SYMBOLS: &[&str] = &["gemv_mq4g256v2_residual_xbatch"];
+    if arch == "gfx1200" {
+        vec![
+            (PLAIN_GFX1200.module, PLAIN_GFX1200.image, PLAIN_SYMBOLS),
+            (
+                RESIDUAL_GFX1200.module,
+                RESIDUAL_GFX1200.image,
+                RESIDUAL_SYMBOLS,
+            ),
+        ]
+    } else {
+        route_objects().to_vec()
+    }
+}
+
 impl Gpu {
     /// The accepted PM objects replace the hipcc incumbents here.
     fn pm_xbatch_enabled(&self) -> bool {
-        self.scratch.pm_decode && self.arch == "gfx1201"
+        self.scratch.pm_decode && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -212,6 +257,18 @@ impl Gpu {
     ) -> HipResult<()> {
         Self::check_xbatch_shape("gemv_mq4g256v2_xbatch_pm", m, k, batch)?;
         if self.pm_xbatch_enabled() {
+            if self.arch == "gfx1200" {
+                return self.launch_pm_xbatch(
+                    &PLAIN_GFX1200,
+                    &PLAIN_GFX1200_VERIFIED,
+                    a_raw,
+                    x,
+                    y,
+                    m,
+                    k,
+                    batch,
+                );
+            }
             return self.launch_pm_xbatch(&PLAIN, &PLAIN_VERIFIED, a_raw, x, y, m, k, batch);
         }
         self.gemv_mq4g256v2_xbatch(a_raw, x, y, m, k, batch)
@@ -241,7 +298,7 @@ impl Gpu {
                 "gemv_mq4g256v2_multirow_r2_xbatch_pm: 32-bit byte offsets required",
             ));
         }
-        if self.pm_xbatch_enabled() {
+        if self.pm_xbatch_enabled() && self.arch == "gfx1201" {
             return self.launch_pm_xbatch(&MULTIROW, &MULTIROW_VERIFIED, a_raw, x, y, m, k, batch);
         }
         for b in 0..batch {
@@ -267,6 +324,18 @@ impl Gpu {
     ) -> HipResult<()> {
         Self::check_xbatch_shape("gemv_mq4g256v2_residual_xbatch", m, k, batch)?;
         if self.pm_xbatch_enabled() {
+            if self.arch == "gfx1200" {
+                return self.launch_pm_xbatch(
+                    &RESIDUAL_GFX1200,
+                    &RESIDUAL_GFX1200_VERIFIED,
+                    a_raw,
+                    x,
+                    y,
+                    m,
+                    k,
+                    batch,
+                );
+            }
             return self.launch_pm_xbatch(&RESIDUAL, &RESIDUAL_VERIFIED, a_raw, x, y, m, k, batch);
         }
         for b in 0..batch {

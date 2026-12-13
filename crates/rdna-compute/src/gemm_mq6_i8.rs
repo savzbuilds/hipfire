@@ -49,7 +49,7 @@ const MQ6_GROUP_BYTES: usize = 200;
 const BLOCK_I8_128_BYTES: usize = 136;
 
 /// Archs where the unset-flag default runs the INT8 route in qwen4 scope.
-pub const MQ6_I8_DEFAULT_ARCHS: &[&str] = &["gfx1201"];
+pub const MQ6_I8_DEFAULT_ARCHS: &[&str] = &["gfx1201", "gfx1200"];
 
 /// Dynamic LDS of the gfx12 entries (header constant `MQ6_I8_GFX12_LDS_BYTES`
 /// of `gemm_mq6g256v2_mmq_i8.gfx12.hip`: two K64 slots of 8192 B A + 8192 B
@@ -64,13 +64,17 @@ const MQ6_I8_GFX11_T256_LDS_BYTES: u32 = 65536;
 const MQ6_I8_PM_MODULE: &str = "gemm_mq6g256v2_mmq_i8_pm_gfx1201";
 const MQ6_I8_PM_ENTRY_F32: &str = "gemm_mq6g256v2_mmq_i8_pm_set_gfx1201";
 const MQ6_I8_PM_ENTRY_BF16: &str = "gemm_mq6g256v2_mmq_i8_pm_set_bf16_gfx1201";
-/// The 128 x 256 entries of the same module (16 waves, 512 threads).
 const MQ6_I8_PM_ENTRY_F32_T256: &str = "gemm_mq6g256v2_mmq_i8_pm_set_gfx1201_t128x256";
 const MQ6_I8_PM_ENTRY_BF16_T256: &str = "gemm_mq6g256v2_mmq_i8_pm_set_bf16_gfx1201_t128x256";
-/// The 256 x 128 entry of the same module (16 waves, 512 threads): F32 output
-/// whose head-aligned 256-row tiles come out RMS-normed, weighted and RoPE'd
-/// (QSA q/k norm+RoPE epilogue).
 const MQ6_I8_PM_ENTRY_F32_NORM_ROPE: &str = "gemm_mq6g256v2_mmq_i8_pm_set_nr_gfx1201_t256x128";
+const MQ6_I8_PM_MODULE_GFX1200: &str = "gemm_mq6g256v2_mmq_i8_pm_gfx1200";
+const MQ6_I8_PM_ENTRY_F32_GFX1200: &str = "gemm_mq6g256v2_mmq_i8_pm_set_gfx1200";
+const MQ6_I8_PM_ENTRY_BF16_GFX1200: &str = "gemm_mq6g256v2_mmq_i8_pm_set_bf16_gfx1200";
+const MQ6_I8_PM_ENTRY_F32_T256_GFX1200: &str = "gemm_mq6g256v2_mmq_i8_pm_set_gfx1200_t128x256";
+const MQ6_I8_PM_ENTRY_BF16_T256_GFX1200: &str =
+    "gemm_mq6g256v2_mmq_i8_pm_set_bf16_gfx1200_t128x256";
+const MQ6_I8_PM_ENTRY_F32_NORM_ROPE_GFX1200: &str =
+    "gemm_mq6g256v2_mmq_i8_pm_set_nr_gfx1200_t256x128";
 /// Rows per CTA and tokens per CTA of that entry, its threads and dynamic LDS.
 const MQ6_I8_PM_NR_ROWS: usize = 256;
 const MQ6_I8_PM_NR_TOKENS: usize = 128;
@@ -111,39 +115,74 @@ fn mq6_i8_pm_token_tile(m: usize, n: usize, cu_count: usize) -> usize {
     }
 }
 
-/// `(entry, threads, dynamic LDS, token tile)` of one PM launch of `m` x `n` tokens.
-fn mq6_i8_pm_launch(
+fn mq6_i8_pm_launch_for(
+    arch: &str,
     m: usize,
     n: usize,
     cu_count: usize,
     bf16: bool,
 ) -> (&'static str, u32, u32, usize) {
-    match (mq6_i8_pm_token_tile(m, n, cu_count), bf16) {
-        (MQ6_I8_PM_TOKENS_256, false) => (
+    match (arch == "gfx1200", mq6_i8_pm_token_tile(m, n, cu_count), bf16) {
+        (true, MQ6_I8_PM_TOKENS_256, false) => (
+            MQ6_I8_PM_ENTRY_F32_T256_GFX1200,
+            MQ6_I8_PM_T256_THREADS,
+            MQ6_I8_PM_T256_LDS_BYTES,
+            MQ6_I8_PM_TOKENS_256,
+        ),
+        (true, MQ6_I8_PM_TOKENS_256, true) => (
+            MQ6_I8_PM_ENTRY_BF16_T256_GFX1200,
+            MQ6_I8_PM_T256_THREADS,
+            MQ6_I8_PM_T256_LDS_BYTES,
+            MQ6_I8_PM_TOKENS_256,
+        ),
+        (true, _, false) => (
+            MQ6_I8_PM_ENTRY_F32_GFX1200,
+            256,
+            MQ6_I8_GFX12_LDS_BYTES,
+            MQ6_I8_PM_TOKENS_128,
+        ),
+        (true, _, true) => (
+            MQ6_I8_PM_ENTRY_BF16_GFX1200,
+            256,
+            MQ6_I8_GFX12_LDS_BYTES,
+            MQ6_I8_PM_TOKENS_128,
+        ),
+        (false, MQ6_I8_PM_TOKENS_256, false) => (
             MQ6_I8_PM_ENTRY_F32_T256,
             MQ6_I8_PM_T256_THREADS,
             MQ6_I8_PM_T256_LDS_BYTES,
             MQ6_I8_PM_TOKENS_256,
         ),
-        (MQ6_I8_PM_TOKENS_256, true) => (
+        (false, MQ6_I8_PM_TOKENS_256, true) => (
             MQ6_I8_PM_ENTRY_BF16_T256,
             MQ6_I8_PM_T256_THREADS,
             MQ6_I8_PM_T256_LDS_BYTES,
             MQ6_I8_PM_TOKENS_256,
         ),
-        (_, false) => (
+        (false, _, false) => (
             MQ6_I8_PM_ENTRY_F32,
             256,
             MQ6_I8_GFX12_LDS_BYTES,
             MQ6_I8_PM_TOKENS_128,
         ),
-        (_, true) => (
+        (false, _, true) => (
             MQ6_I8_PM_ENTRY_BF16,
             256,
             MQ6_I8_GFX12_LDS_BYTES,
             MQ6_I8_PM_TOKENS_128,
         ),
     }
+}
+
+/// `(entry, threads, dynamic LDS, token tile)` of one PM launch of `m` x `n` tokens.
+#[allow(dead_code)]
+fn mq6_i8_pm_launch(
+    m: usize,
+    n: usize,
+    cu_count: usize,
+    bf16: bool,
+) -> (&'static str, u32, u32, usize) {
+    mq6_i8_pm_launch_for("gfx1201", m, n, cu_count, bf16)
 }
 
 /// Whether the PeaceMaker twin runs one launch (`flag` = `HIPFIRE_MQ6_I8_PM`): not
@@ -161,7 +200,7 @@ fn mq6_i8_pm_admits(
     y_ptr: usize,
 ) -> bool {
     flag != Some(false)
-        && arch == "gfx1201"
+        && matches!(arch, "gfx1201" | "gfx1200")
         && k > 0
         && k % 256 == 0
         && m > 0
@@ -207,7 +246,7 @@ fn mq6_i8_launch(
     cu_count: usize,
 ) -> Option<(&'static str, &'static str, u32, u32, usize)> {
     match arch {
-        "gfx1201" => Some((
+        "gfx1201" | "gfx1200" => Some((
             "gemm_mq6g256v2_mmq_i8_gfx12",
             kernels::GEMM_MQ6G256V2_MMQ_I8_GFX12_SRC,
             256,
@@ -234,7 +273,7 @@ fn mq6_i8_launch(
 
 /// Entry symbol of the SET kernel in the module [`mq6_i8_launch`] picked.
 fn mq6_i8_entry(arch: &str, tile: usize, bf16: bool) -> &'static str {
-    match (arch == "gfx1201", tile, bf16) {
+    match (matches!(arch, "gfx1201" | "gfx1200"), tile, bf16) {
         (true, _, false) => "gemm_mq6g256v2_mmq_i8_set_gfx12",
         (true, _, true) => "gemm_mq6g256v2_mmq_i8_set_bf16_gfx12",
         (false, 256, false) => "gemm_mq6g256v2_mmq_i8_set_gfx11_t256",
@@ -251,7 +290,7 @@ impl Gpu {
     /// scope decision (`HIPFIRE_MQ6_I8`: `1` any scope, `0` off, unset = qwen4
     /// scope on [`MQ6_I8_DEFAULT_ARCHS`] at `route_rows >= 512`).
     pub fn gemm_mq6g256v2_i8_applies(&self, m: usize, k: usize, batch_size: usize) -> bool {
-        matches!(self.arch.as_str(), "gfx1201" | "gfx1151")
+        matches!(self.arch.as_str(), "gfx1201" | "gfx1200" | "gfx1151")
             && !self.replay.is_recording()
             && !self.graphs.capture_mode
             && k > 0
@@ -317,14 +356,14 @@ impl Gpu {
         if x.dtype != DType::F32 {
             return Err(HipError::new(0, "mq6_i8_prepare_x: x must be F32"));
         }
-        if !matches!(self.arch.as_str(), "gfx1201" | "gfx1151")
+        if !matches!(self.arch.as_str(), "gfx1201" | "gfx1200" | "gfx1151")
             || k == 0
             || k % 256 != 0
             || batch_size == 0
         {
             return Err(HipError::new(
                 0,
-                "mq6_i8_prepare_x: exact gfx1201/gfx1151, K%256==0, N>0 required",
+                "mq6_i8_prepare_x: exact gfx1200/gfx1201/gfx1151, K%256==0, N>0 required",
             ));
         }
         let elems = batch_size
@@ -403,7 +442,8 @@ impl Gpu {
             y.buf.as_ptr() as usize,
         );
         let (kernel, threads, lds, tile_tokens, tile_rows) = if pm {
-            let (e, th, l, t) = mq6_i8_pm_launch(m, batch_size, self.cu_count_or_default(), bf16);
+            let (e, th, l, t) =
+                mq6_i8_pm_launch_for(&self.arch, m, batch_size, self.cu_count_or_default(), bf16);
             (e, th, l, t, MQ6_I8_PM_ROWS)
         } else {
             (
@@ -448,11 +488,12 @@ impl Gpu {
             },
         )?;
         if pm {
-            self.ensure_embedded_kernel(
-                MQ6_I8_PM_MODULE,
-                kernels::GEMM_MQ6G256V2_MMQ_I8_PM_GFX1201,
-                kernel,
-            )?;
+            let (pm_mod, pm_img) = if self.arch == "gfx1200" {
+                (MQ6_I8_PM_MODULE_GFX1200, kernels::GEMM_MQ6G256V2_MMQ_I8_PM_GFX1200)
+            } else {
+                (MQ6_I8_PM_MODULE, kernels::GEMM_MQ6G256V2_MMQ_I8_PM_GFX1201)
+            };
+            self.ensure_embedded_kernel(pm_mod, pm_img, kernel)?;
         } else {
             self.ensure_kernel(module, source, kernel)?;
         }
@@ -485,7 +526,7 @@ impl Gpu {
         y: &GpuTensor,
         head_stride_rows: usize,
     ) -> bool {
-        self.arch == "gfx1201"
+        matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
             && y.dtype == DType::F32
             && matches!(head_stride_rows, 256 | 512)
             && m % head_stride_rows == 0
@@ -561,7 +602,19 @@ impl Gpu {
                 "gemm_mq6g256v2_i8_norm_rope: undersized weight or output tensor",
             ));
         }
-        let kernel = MQ6_I8_PM_ENTRY_F32_NORM_ROPE;
+        let (pm_mod, pm_img, kernel) = if self.arch == "gfx1200" {
+            (
+                MQ6_I8_PM_MODULE_GFX1200,
+                kernels::GEMM_MQ6G256V2_MMQ_I8_PM_GFX1200,
+                MQ6_I8_PM_ENTRY_F32_NORM_ROPE_GFX1200,
+            )
+        } else {
+            (
+                MQ6_I8_PM_MODULE,
+                kernels::GEMM_MQ6G256V2_MMQ_I8_PM_GFX1201,
+                MQ6_I8_PM_ENTRY_F32_NORM_ROPE,
+            )
+        };
         let arch = kernel_abi::parse_arch(&self.arch)?;
         let abi = kernel_abi::contract(&self.arch, kernel)?;
         let operands = [
@@ -594,11 +647,7 @@ impl Gpu {
                 dynamic_lds: MQ6_I8_PM_T256_LDS_BYTES,
             },
         )?;
-        self.ensure_embedded_kernel(
-            MQ6_I8_PM_MODULE,
-            kernels::GEMM_MQ6G256V2_MMQ_I8_PM_GFX1201,
-            kernel,
-        )?;
+        self.ensure_embedded_kernel(pm_mod, pm_img, kernel)?;
         let mut ptrs = [std::ptr::null_mut::<c_void>(); MAX_FIELDS];
         let nptrs = kernel_abi::kernel_params(&mut v, &mut ptrs)?;
         let bytes = weight_bytes
@@ -629,7 +678,7 @@ mod tests {
 
     #[test]
     fn auto_mode_is_gfx1201_qwen4_prefill_only() {
-        assert_eq!(MQ6_I8_DEFAULT_ARCHS, &["gfx1201"]);
+        assert_eq!(MQ6_I8_DEFAULT_ARCHS, &["gfx1201", "gfx1200"]);
         assert!(mq6_i8_scope_admits(None, "gfx1201", true, 512));
         assert!(mq6_i8_scope_admits(None, "gfx1201", true, 8192));
         assert!(!mq6_i8_scope_admits(None, "gfx1201", true, 511));

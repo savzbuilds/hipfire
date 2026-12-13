@@ -225,7 +225,7 @@ mod tests {
     #[test]
     fn architecture_match_is_exact() {
         for arch in [
-            "", "gfx1100x", "gfx110", "gfx1101", "gfx1200", "gfx12010", "GFX1201", "gfx1201 ",
+            "", "gfx1100x", "gfx110", "gfx1101", "gfx12010", "GFX1201", "gfx1201 ",
         ] {
             for landed in [false, true] {
                 for codec in 0..=3u8 {
@@ -240,14 +240,14 @@ mod tests {
 
     #[test]
     fn default_cold_codec_is_no_cold_bucket_on_every_slab_arch() {
-        for arch in ["gfx1201", "gfx1151", "gfx1100"] {
+        for arch in ["gfx1201", "gfx1200", "gfx1151", "gfx1100"] {
             assert_eq!(
                 qwen4_slab_default_cold_codec(arch),
                 Some(SLAB_CODEC_MQ4),
                 "{arch}"
             );
         }
-        for arch in ["gfx942", "gfx1200", ""] {
+        for arch in ["gfx942", ""] {
             assert_eq!(qwen4_slab_default_cold_codec(arch), None, "{arch}");
         }
     }
@@ -457,7 +457,7 @@ mod tests {
         // Unknown and near-miss architecture names serve nothing and have no default cold codec.
         for arch in [
             "", "unknown", "gfx942", "gfx1150", "gfx1152", "gfx11510", "gfx115", "gfx1151x",
-            "gfx1151 ", "GFX1151", "gfx1101", "gfx1200", "gfx1201 ",
+            "gfx1151 ", "GFX1151", "gfx1101", "gfx1201 ",
         ] {
             for landed in [false, true] {
                 for codec in [0u8, 1, 2, 3, 255] {

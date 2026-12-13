@@ -62,6 +62,15 @@ pub const GFX1201: Twin = Twin {
     conv_symbol: "causal_conv_depthwise_silu_rows_f32_pm_gfx1201",
 };
 
+pub const GFX1200: Twin = Twin {
+    arch: "gfx1200",
+    module: "gated_delta_vector_pm_gfx1200",
+    image: crate::kernels::GATED_DELTA_VECTOR_PM_GFX1200,
+    image_sha256: crate::kernels::GATED_DELTA_VECTOR_PM_GFX1200_SHA256,
+    rda_symbol: "gated_delta_net_vector_serial_f32_pm_gfx1200",
+    conv_symbol: "causal_conv_depthwise_silu_rows_f32_pm_gfx1200",
+};
+
 /// Head dimension (K == V) the RDA twin is built for.
 pub const HEAD_DIM: usize = 128;
 /// Value rows per RDA workgroup (`GDV_TV`).
@@ -76,6 +85,7 @@ pub fn twin_for_arch(arch: &str) -> Option<&'static Twin> {
     match arch {
         "gfx1100" => Some(&GFX1100),
         "gfx1201" => Some(&GFX1201),
+        "gfx1200" => Some(&GFX1200),
         _ => None,
     }
 }
@@ -155,7 +165,7 @@ pub fn conv_admission(
     if shape.ksize < 2 || shape.ksize - 1 > CONV_ROWS_PER_WG {
         return Err(GatedDeltaVectorPmRefusal::ConvKernel);
     }
-    if twin.arch == "gfx1201" && !shape.in_place {
+    if matches!(twin.arch, "gfx1201" | "gfx1200") && !shape.in_place {
         return Err(GatedDeltaVectorPmRefusal::ConvNotInPlace);
     }
     Ok(twin)

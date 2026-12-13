@@ -144,8 +144,64 @@ pub static GFX1201_TWINS: &[NativeKernelBundle] = &[
     ),
 ];
 
+pub static GFX1200_TWINS: &[NativeKernelBundle] = &[
+    NativeKernelBundle {
+        module: "fused_qkvza_hfq4g256_mq4v2",
+        symbols: &["fused_qkvza_mq4g256v2"],
+        source_sha256: hex32("24946fc118db455e19f96b0e02fd67bb6bfaf46ed4a917e23352bef6153e1ba5"),
+        image_sha256: hex32("c389a136d3f7c34e5607223decc496432bd33004e21e6e701d3d3ddf4a1ddf73"),
+        accepted_elf_sha256: hex32("b86d1823a43588a1bed39de7279c1fa6370093a3f4297f6d006eed119566d6ae"),
+        image: include_bytes!("../../../kernels/pm-decode/gfx1200/fused_qkvza_hfq4g256_mq4v2.hxaco"),
+        radiowave_json: "",
+    },
+    NativeKernelBundle {
+        module: "fused_qkv_hfq4g256_mq4v2",
+        symbols: &["fused_qkv_mq4g256v2"],
+        source_sha256: hex32("a0e7f85ec0a35eb777c07975cd888eb53aa21c855ae39d1c06ee02322836cd6b"),
+        image_sha256: hex32("cc33528ef415032fc2285a1c818ca0d7f4cd36b9b6acad14c3373c9e07b4a463"),
+        accepted_elf_sha256: hex32("d693815bf86b0657fc7ee69f42f91d5b85820eca3bfbaa9658d421bb54c97bc0"),
+        image: include_bytes!("../../../kernels/pm-decode/gfx1200/fused_qkv_hfq4g256_mq4v2.hxaco"),
+        radiowave_json: "",
+    },
+    NativeKernelBundle {
+        module: "fused_gate_up_hfq4g256_mq4v2",
+        symbols: &["fused_gate_up_mq4g256v2"],
+        source_sha256: hex32("f61a08770f8cfdfe2be45f85ef5002d4759c1f18d815e243dc6735d2e6215930"),
+        image_sha256: hex32("9caba4cd1e4af46745a788a047b12f735d69a1e2e8b5c85c44242c8c30eb7b4d"),
+        accepted_elf_sha256: hex32("d2aedb51cd5b5bd768eb81a8644a3e368f3c20965a3228bed4d473aab241e3e8"),
+        image: include_bytes!("../../../kernels/pm-decode/gfx1200/fused_gate_up_hfq4g256_mq4v2.hxaco"),
+        radiowave_json: "",
+    },
+    NativeKernelBundle {
+        module: "gemv_hfq4g256_multirow_default_mq4v2",
+        symbols: &["gemv_mq4g256v2_multirow_r2"],
+        source_sha256: hex32("64b1b7eededa4bce636b8799247d7a66e7ef045f32d1674d07180bd56b98c3af"),
+        image_sha256: hex32("c5743be26b4cfc6ea9dfb8add2ccf442521d07ef9732f083cc6ecd1abbae5842"),
+        accepted_elf_sha256: hex32("2d197f387da396f018eac98b902a59f8c1c9880c2af24e457f072ab4806f8a0a"),
+        image: include_bytes!("../../../kernels/pm-decode/gfx1200/gemv_hfq4g256_multirow_default_mq4v2.hxaco"),
+        radiowave_json: "",
+    },
+    NativeKernelBundle {
+        module: "gemv_hfq4g256_residual_mq4v2",
+        symbols: &["gemv_mq4g256v2_residual"],
+        source_sha256: hex32("869f4a4bdd33adc3e5a3aa9a6faa7584b53d50b0930f1d9e737e19a77975dc0e"),
+        image_sha256: hex32("6636fc0b3542f31ef8c9bbd022ceb068fec2ddb75fa7154a7806da2c82ddc286"),
+        accepted_elf_sha256: hex32("0c924dbb2b36e30f1f40c3b7c85d3b771c748323e670df4efa693e024a92e339"),
+        image: include_bytes!("../../../kernels/pm-decode/gfx1200/gemv_hfq4g256_residual_mq4v2.hxaco"),
+        radiowave_json: "",
+    },
+];
+
+pub fn twins_for_arch(arch: &str) -> &'static [NativeKernelBundle] {
+    match arch {
+        "gfx1201" => GFX1201_TWINS,
+        "gfx1200" => GFX1200_TWINS,
+        _ => &[],
+    }
+}
+
 /// The accepted twin for `module`/`symbol`, if the flag is on, `arch` is
-/// exactly `gfx1201` and `symbol` is one of its accepted exports.
+/// exactly `gfx1201` or `gfx1200` and `symbol` is one of its accepted exports.
 pub fn select_pm_decode_twin(
     arch: &str,
     enabled: bool,
@@ -162,10 +218,12 @@ pub fn pm_decode_module(
     enabled: bool,
     module: &str,
 ) -> Option<&'static NativeKernelBundle> {
-    if !enabled || arch != "gfx1201" {
+    if !enabled {
         return None;
     }
-    GFX1201_TWINS.iter().find(|twin| twin.module == module)
+    twins_for_arch(arch)
+        .iter()
+        .find(|twin| twin.module == module)
 }
 
 impl NativeKernelBundle {
@@ -268,9 +326,10 @@ mod tests {
         let m = "fused_qkvza_hfq4g256_mq4v2";
         let s = "fused_qkvza_mq4g256v2";
         assert!(select_pm_decode_twin("gfx1201", true, m, s).is_some());
+        assert!(select_pm_decode_twin("gfx1200", true, m, s).is_some());
         assert!(select_pm_decode_twin("gfx1201", false, m, s).is_none());
+        assert!(select_pm_decode_twin("gfx1200", false, m, s).is_none());
         for arch in [
-            "gfx1200",
             "gfx12",
             "gfx1151",
             "gfx1100",

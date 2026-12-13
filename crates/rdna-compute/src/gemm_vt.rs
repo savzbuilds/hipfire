@@ -526,11 +526,11 @@ impl Gpu {
         k: usize,
         n: usize,
     ) -> HipResult<VerifyPlan> {
-        if self.arch != "gfx1201" {
+        if !matches!(self.arch.as_str(), "gfx1201" | "gfx1200") {
             return Err(hip_bridge::HipError::new(
                 1,
                 &format!(
-                    "{what}: exact MQ4V2 verify GEMMs exist only on gfx1201, not {}",
+                    "{what}: exact MQ4V2 verify GEMMs exist only on gfx1200/gfx1201, not {}",
                     self.arch
                 ),
             ));
@@ -615,11 +615,14 @@ impl Gpu {
             VerifyImage::Hip { module, source } => {
                 self.ensure_kernel(module, source, plan.func_name)
             }
-            VerifyImage::Pm => self.ensure_embedded_kernel(
-                VERIFY_PM_MODULE,
-                kernels::MQ4_VERIFY_PM_GFX1201,
-                plan.func_name,
-            ),
+            VerifyImage::Pm => {
+                let (pm_mod, pm_img) = if self.arch == "gfx1200" {
+                    ("mq4_verify_pm_gfx1200", kernels::MQ4_VERIFY_PM_GFX1200)
+                } else {
+                    (VERIFY_PM_MODULE, kernels::MQ4_VERIFY_PM_GFX1201)
+                };
+                self.ensure_embedded_kernel(pm_mod, pm_img, plan.func_name)
+            }
         }
     }
 

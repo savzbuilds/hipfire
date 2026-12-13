@@ -22,6 +22,18 @@ use std::ffi::c_void;
 pub const MODULE: &str = "gdn_chunk_prep_pm_gfx1201";
 pub const SYMBOL: &str = "gdn_chunk_prep_pm_gfx1201";
 pub const IMAGE: &[u8] = include_bytes!("../../../kernels/gdn_chunk_prep_pm_gfx1201.hxaco");
+
+pub const MODULE_GFX1200: &str = "gdn_chunk_prep_pm_gfx1200";
+pub const SYMBOL_GFX1200: &str = "gdn_chunk_prep_pm_gfx1200";
+pub const IMAGE_GFX1200: &[u8] = include_bytes!("../../../kernels/gdn_chunk_prep_pm_gfx1200.hxaco");
+
+pub fn object_for_arch(arch: &str) -> (&'static str, &'static [u8], &'static str) {
+    if arch == "gfx1200" {
+        (MODULE_GFX1200, IMAGE_GFX1200, SYMBOL_GFX1200)
+    } else {
+        (MODULE, IMAGE, SYMBOL)
+    }
+}
 pub const KEY_HEADS: usize = 16;
 pub const VALUE_HEADS: usize = 32;
 pub const HEAD_DIM: usize = 128;
@@ -175,11 +187,12 @@ impl Gpu {
     /// Load the embedded image before an admitted route mutates its input scratch or the
     /// persistent conv ring, so a load failure cannot strand a half-run layer.
     pub fn gdn_chunk_prep_pm_prepare(&mut self) -> HipResult<()> {
-        if self.arch != "gfx1201" {
-            return Err(err("requires gfx1201; no HIP fallback"));
+        if !matches!(self.arch.as_str(), "gfx1201" | "gfx1200") {
+            return Err(err("requires gfx1201/gfx1200; no HIP fallback"));
         }
         self.bind_thread()?;
-        self.ensure_embedded_kernel(MODULE, IMAGE, SYMBOL)
+        let (module, image, symbol) = object_for_arch(&self.arch);
+        self.ensure_embedded_kernel(module, image, symbol)
     }
 
     /// PM twin of [`Gpu::gdn_chunk_prep`] (same argument order and ABI) for exactly 16 key
@@ -207,8 +220,8 @@ impl Gpu {
         n_key_heads: usize,
         n_value_heads: usize,
     ) -> HipResult<()> {
-        if self.arch != "gfx1201" {
-            return Err(err("requires gfx1201; no HIP fallback"));
+        if !matches!(self.arch.as_str(), "gfx1201" | "gfx1200") {
+            return Err(err("requires gfx1201/gfx1200; no HIP fallback"));
         }
         admit(n_tokens, n_key_heads, n_value_heads).map_err(err)?;
         // rows <= 8192, so none of these products can overflow usize.
@@ -223,7 +236,8 @@ impl Gpu {
         require_span(k, n_tokens * KEY_HEADS * HEAD_DIM * 2, "k")?;
         require_span(v, n_tokens * VALUE_HEADS * HEAD_DIM * 2, "v")?;
         self.bind_thread()?;
-        self.ensure_embedded_kernel(MODULE, IMAGE, SYMBOL)?;
+        let (module, image, symbol) = object_for_arch(&self.arch);
+        self.ensure_embedded_kernel(module, image, symbol)?;
         let mut args = kernargs(
             [
                 input.buf.as_ptr(),
@@ -244,7 +258,7 @@ impl Gpu {
             n_value_heads,
         );
         self.launch_blob_recorded(
-            SYMBOL,
+            symbol,
             grid(n_tokens),
             BLOCK,
             0,
@@ -391,8 +405,10 @@ mod tests {
         };
         assert_eq!(ok("gfx1201", 1, 16, 32), Ok(()));
         assert_eq!(ok("gfx1201", 8192, 16, 32), Ok(()));
+        assert_eq!(ok("gfx1200", 1, 16, 32), Ok(()));
+        assert_eq!(ok("gfx1200", 8192, 16, 32), Ok(()));
         for arch in [
-            "gfx1200", "gfx1151", "gfx1100", "gfx942", "gfx906", "gfx1030", "unknown", "",
+            "gfx1151", "gfx1100", "gfx942", "gfx906", "gfx1030", "unknown", "",
         ] {
             assert_eq!(
                 ok(arch, 4096, 16, 32),

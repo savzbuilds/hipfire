@@ -34,8 +34,10 @@ use hip_bridge::HipResult;
 
 /// Module key and device symbol of the PM rotate twin.
 pub const MOE_ROTATE_I4_PM_GFX1201_SYMBOL: &str = "moe_rotate_i4_pm_gfx1201";
+pub const MOE_ROTATE_I4_PM_GFX1200_SYMBOL: &str = "moe_rotate_i4_pm_gfx1200";
 /// Device symbol of the grouped-position producer twin (module `qwen4_moe_down_gp_pm_gfx1201`).
 pub const MOE_ROTATE_I4_GP_PM_GFX1201_SYMBOL: &str = "moe_rotate_i4_gp_pm_gfx1201";
+pub const MOE_ROTATE_I4_GP_PM_GFX1200_SYMBOL: &str = "moe_rotate_i4_gp_pm_gfx1200";
 /// Threads per workgroup: one wave32.
 pub const MOE_ROTATE_I4_PM_BLOCK: u32 = 32;
 /// Rotation width and A4 group width in columns.
@@ -56,6 +58,10 @@ pub(crate) fn moe_rotate_i4_pm_kernel(arch: &str) -> Option<(&'static [u8], &'st
         "gfx1201" => Some((
             kernels::MOE_ROTATE_I4_PM_GFX1201,
             MOE_ROTATE_I4_PM_GFX1201_SYMBOL,
+        )),
+        "gfx1200" => Some((
+            kernels::MOE_ROTATE_I4_PM_GFX1200,
+            MOE_ROTATE_I4_PM_GFX1200_SYMBOL,
         )),
         _ => None,
     }
@@ -257,9 +263,9 @@ impl Gpu {
         const LABEL: &str = "qwen4_moe_rotate128_i4_gp_pm";
         self.bind_thread()?;
         let refuse = |what: &str| Err(hip_bridge::HipError::new(0, &format!("{LABEL}: {what}")));
-        if self.arch != "gfx1201" {
+        if !matches!(self.arch.as_str(), "gfx1201" | "gfx1200") {
             return refuse(&format!(
-                "the grouped-position producer is a gfx1201 builder module (device is {})",
+                "the grouped-position producer is a gfx1200/gfx1201 builder module (device is {})",
                 self.arch
             ));
         }
@@ -283,12 +289,20 @@ impl Gpu {
             "qwen4_moe_rotate128_i4_gp_pm sorted slots",
         )?;
         self.ensure_mq_signs_128()?;
-        let symbol = MOE_ROTATE_I4_GP_PM_GFX1201_SYMBOL;
-        self.ensure_embedded_kernel(
-            crate::gemm::QWEN4_MOE_DOWN_GP_PM_MODULE,
-            kernels::QWEN4_MOE_DOWN_GP_PM_GFX1201,
-            symbol,
-        )?;
+        let (gp_mod, gp_img, symbol) = if self.arch == "gfx1200" {
+            (
+                "qwen4_moe_down_gp_pm_gfx1200",
+                kernels::QWEN4_MOE_DOWN_GP_PM_GFX1200,
+                MOE_ROTATE_I4_GP_PM_GFX1200_SYMBOL,
+            )
+        } else {
+            (
+                crate::gemm::QWEN4_MOE_DOWN_GP_PM_MODULE,
+                kernels::QWEN4_MOE_DOWN_GP_PM_GFX1201,
+                MOE_ROTATE_I4_GP_PM_GFX1201_SYMBOL,
+            )
+        };
+        self.ensure_embedded_kernel(gp_mod, gp_img, symbol)?;
         let reservation = self.reserve_qwen4_moe_down_i4_plane(k, total_slots, grouped_rows)?;
         let hp = h.buf.as_ptr();
         let sp = sorted.buf.as_ptr();
@@ -574,14 +588,13 @@ mod tests {
         assert!(!moe_rotate_i4_pm_selection("gfx1201", true, true, false));
         // Off the raw inventory the twin never runs (no card or model-name gates:
         // the inventory is the exact-architecture bundle table).
-        for arch in [
-            "gfx1151", "gfx1100", "gfx1200", "gfx942", "gfx906", "unknown",
-        ] {
+        for arch in ["gfx1151", "gfx1100", "gfx942", "gfx906", "unknown"] {
             assert!(
                 !moe_rotate_i4_pm_selection(arch, true, true, true),
                 "{arch}"
             );
         }
+        assert!(moe_rotate_i4_pm_selection("gfx1200", true, true, true));
     }
 
     #[test]
@@ -591,7 +604,7 @@ mod tests {
         ] {
             assert_eq!(
                 moe_rotate_i4_pm_kernel(arch).is_some(),
-                arch == "gfx1201",
+                matches!(arch, "gfx1201" | "gfx1200"),
                 "{arch}"
             );
         }

@@ -246,19 +246,23 @@ impl A3bQresRoute {
 }
 
 /// PM twin of a hipcc A3B Q-resident export (direct -> direct, range -> range).
-fn a3b_qresident_pm_symbol(symbol: &str) -> Option<&'static str> {
+fn a3b_qresident_pm_symbol(arch: &str, symbol: &str) -> Option<&'static str> {
     match symbol {
-        A3B_QRESIDENT_HIPCC_DIRECT => Some(crate::fa_qresident_pm::SYMBOL_DIRECT),
-        A3B_QRESIDENT_HIPCC_RANGE => Some(crate::fa_qresident_pm::SYMBOL_RANGE),
+        A3B_QRESIDENT_HIPCC_DIRECT => Some(crate::fa_qresident_pm::direct_symbol_for_arch(arch)),
+        A3B_QRESIDENT_HIPCC_RANGE => Some(crate::fa_qresident_pm::range_symbol_for_arch(arch)),
         _ => None,
     }
 }
 
 /// Symbol actually launched for `route`; the hipcc arm is the incoming symbol unchanged.
-fn a3b_qresident_launch_symbol(route: A3bQresRoute, symbol: &'static str) -> Option<&'static str> {
+fn a3b_qresident_launch_symbol(
+    arch: &str,
+    route: A3bQresRoute,
+    symbol: &'static str,
+) -> Option<&'static str> {
     match route {
         A3bQresRoute::Hipcc => Some(symbol),
-        A3bQresRoute::Pm => a3b_qresident_pm_symbol(symbol),
+        A3bQresRoute::Pm => a3b_qresident_pm_symbol(arch, symbol),
     }
 }
 
@@ -635,7 +639,7 @@ fn fp8_decode_attn_gqa_pair(
     head_dim: usize,
     tile_size: usize,
 ) -> Option<&'static DecodeGqaPair> {
-    if !(gpu.arch_caps.is_gfx1201() && head_dim == 256 && n_kv_heads > 0 && tile_size == 128) {
+    if !(gpu.arch_caps.is_rdna4() && head_dim == 256 && n_kv_heads > 0 && tile_size == 128) {
         return None;
     }
     fp8_decode_gqa_pair_for_heads(n_heads, n_kv_heads)
@@ -6286,7 +6290,7 @@ impl Gpu {
         max_ctx_len: usize,
     ) -> bool {
         self.flags.gfx12_fa2_prefill
-            && self.arch == "gfx1201"
+            && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
             && !self.replay.is_recording()
             && (!self.graphs.capture_mode || self.gfx12_q8_fa2_capture_ready(batch_size))
             && n_heads == 24
@@ -7931,7 +7935,9 @@ impl Gpu {
                 "A3B Q8 resident attention invalid shape, range, dtype, span or alias",
             )
         };
-        if self.arch != "gfx1201" || (n_heads, n_kv_heads, head_dim) != (16, 2, 256) {
+        if !matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
+            || (n_heads, n_kv_heads, head_dim) != (16, 2, 256)
+        {
             return Err(invalid());
         }
         let (q_bytes, code_off, scale_off, out_bytes, pos_bytes, cache_bytes) =
@@ -7969,7 +7975,8 @@ impl Gpu {
                 return Err(invalid());
             }
         }
-        let launch_symbol = a3b_qresident_launch_symbol(route, symbol).ok_or_else(invalid)?;
+        let launch_symbol =
+            a3b_qresident_launch_symbol(&self.arch, route, symbol).ok_or_else(invalid)?;
         match route {
             A3bQresRoute::Hipcc => {
                 if !self.functions.contains_key(symbol) {
@@ -15622,7 +15629,7 @@ impl Gpu {
         max_tiles: usize,
     ) -> HipResult<()> {
         let (module, src, kernel) = if awq_scale.is_some() {
-            if self.arch_caps.is_gfx1201() {
+            if self.arch_caps.is_rdna4() {
                 (
                     "attention_flash_q8_0_reduce_gated_mq_rotate_awq_gfx1201",
                     kernels::ATTENTION_FLASH_Q8_0_REDUCE_GATED_MQ_ROTATE_AWQ_GFX1201_SRC,
@@ -15641,7 +15648,7 @@ impl Gpu {
                     "attention_flash_q8_0_reduce_gated_mq_rotate_awq_gfx1100",
                 )
             }
-        } else if self.arch_caps.is_gfx1201() {
+        } else if self.arch_caps.is_rdna4() {
             (
                 "attention_flash_q8_0_reduce_gated_mq_rotate_gfx1201",
                 kernels::ATTENTION_FLASH_Q8_0_REDUCE_GATED_MQ_ROTATE_GFX1201_SRC,
@@ -23594,35 +23601,43 @@ mod tests {
         };
         use crate::fa_qresident_pm as pm;
         assert_eq!(
-            a3b_qresident_pm_symbol(A3B_QRESIDENT_HIPCC_DIRECT),
+            a3b_qresident_pm_symbol("gfx1201", A3B_QRESIDENT_HIPCC_DIRECT),
             Some(pm::SYMBOL_DIRECT)
         );
         assert_eq!(
-            a3b_qresident_pm_symbol(A3B_QRESIDENT_HIPCC_RANGE),
+            a3b_qresident_pm_symbol("gfx1201", A3B_QRESIDENT_HIPCC_RANGE),
             Some(pm::SYMBOL_RANGE)
         );
-        assert_eq!(a3b_qresident_pm_symbol(pm::SYMBOL_DIRECT), None);
         assert_eq!(
-            a3b_qresident_pm_symbol("attention_fp8_e4m3_fa2_gqa_qresident_v2_q8_gfx1201"),
+            a3b_qresident_pm_symbol("gfx1200", A3B_QRESIDENT_HIPCC_DIRECT),
+            Some(pm::SYMBOL_DIRECT_GFX1200)
+        );
+        assert_eq!(
+            a3b_qresident_pm_symbol("gfx1200", A3B_QRESIDENT_HIPCC_RANGE),
+            Some(pm::SYMBOL_RANGE_GFX1200)
+        );
+        assert_eq!(a3b_qresident_pm_symbol("gfx1201", pm::SYMBOL_DIRECT), None);
+        assert_eq!(
+            a3b_qresident_pm_symbol("gfx1201", "attention_fp8_e4m3_fa2_gqa_qresident_v2_q8_gfx1201"),
             None
         );
         // Flag off (route Hipcc) keeps the hipcc symbol untouched.
         for hipcc in [A3B_QRESIDENT_HIPCC_DIRECT, A3B_QRESIDENT_HIPCC_RANGE] {
             assert_eq!(
-                a3b_qresident_launch_symbol(A3bQresRoute::Hipcc, hipcc),
+                a3b_qresident_launch_symbol("gfx1201", A3bQresRoute::Hipcc, hipcc),
                 Some(hipcc)
             );
         }
         assert_eq!(
-            a3b_qresident_launch_symbol(A3bQresRoute::Pm, A3B_QRESIDENT_HIPCC_DIRECT),
+            a3b_qresident_launch_symbol("gfx1201", A3bQresRoute::Pm, A3B_QRESIDENT_HIPCC_DIRECT),
             Some(pm::SYMBOL_DIRECT)
         );
         assert_eq!(
-            a3b_qresident_launch_symbol(A3bQresRoute::Pm, A3B_QRESIDENT_HIPCC_RANGE),
+            a3b_qresident_launch_symbol("gfx1201", A3bQresRoute::Pm, A3B_QRESIDENT_HIPCC_RANGE),
             Some(pm::SYMBOL_RANGE)
         );
         assert_eq!(
-            a3b_qresident_launch_symbol(A3bQresRoute::Pm, "unknown"),
+            a3b_qresident_launch_symbol("gfx1201", A3bQresRoute::Pm, "unknown"),
             None
         );
     }
@@ -23722,9 +23737,10 @@ mod tests {
                         }
                         _ => enabled(explicit, arch, PrefillRoute::FaPrefillPm),
                     };
+                    let rdna4 = matches!(arch, "gfx1201" | "gfx1200");
                     let resolved = match kv {
-                        Some(Codec::Fp8E4M3) => explicit.unwrap_or(arch == "gfx1201"),
-                        _ => explicit.unwrap_or(arch == "gfx1201"),
+                        Some(Codec::Fp8E4M3) => explicit.unwrap_or(rdna4),
+                        _ => explicit.unwrap_or(rdna4),
                     };
                     assert_eq!(flag, resolved, "{arch} {explicit:?} {kv:?}");
                     // Every combination of recording, capture and independently
@@ -23739,7 +23755,7 @@ mod tests {
                             for ctx in contexts {
                                 let expected = if !resolved {
                                     Err(Refusal::Disabled)
-                                } else if arch != "gfx1201" {
+                                } else if !rdna4 {
                                     Err(Refusal::InventoryUnavailable)
                                 } else if in_recording {
                                     Err(Refusal::Recording)

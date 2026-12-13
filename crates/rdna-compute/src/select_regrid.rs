@@ -39,6 +39,7 @@ pub const ARGMAX_REGRID_SYMBOL: &str = "argmax_f32_batched_regrid";
 /// Builder (PeaceMaker) twin of [`ARGMAX_REGRID_SYMBOL`] (module key == device symbol),
 /// gfx1201 only.
 pub const ARGMAX_REGRID_PM_GFX1201_SYMBOL: &str = "argmax_f32_batched_regrid_pm_gfx1201";
+pub const ARGMAX_REGRID_PM_GFX1200_SYMBOL: &str = "argmax_f32_batched_regrid_pm_gfx1200";
 /// Largest row length the PM twin's 32-bit byte extents admit; longer rows take the hipcc re-grid.
 pub const ARGMAX_REGRID_PM_MAX_N: usize = 1 << 29;
 /// Shipping top-K body entered only for rows the re-grid marked (tie).
@@ -70,7 +71,10 @@ impl Gpu {
     /// use only `__shfl_xor` and 1024-thread blocks), and no open Redline
     /// recording (the re-grid kernels are not in Redline's kernel tables).
     pub fn select_regrid_enabled(&self) -> bool {
-        (self.arch_caps.is_gfx1201() || self.arch_caps.is_gfx1151() || self.arch_caps.is_gfx1100())
+        (self.arch_caps.is_gfx1201()
+            || self.arch_caps.is_gfx1200()
+            || self.arch_caps.is_gfx1151()
+            || self.arch_caps.is_gfx1100())
             && !self.replay.is_recording()
     }
 
@@ -162,7 +166,9 @@ impl Gpu {
         n: usize,
         batch_size: usize,
     ) -> HipResult<()> {
-        if self.arch_caps.is_gfx1201() && n <= ARGMAX_REGRID_PM_MAX_N {
+        if (self.arch_caps.is_gfx1201() || self.arch_caps.is_gfx1200())
+            && n <= ARGMAX_REGRID_PM_MAX_N
+        {
             return self.argmax_f32_batched_regrid_pm(data, result, n, batch_size);
         }
         self.argmax_f32_batched_regrid_hipcc(data, result, n, batch_size)
@@ -214,11 +220,18 @@ impl Gpu {
         n: usize,
         batch_size: usize,
     ) -> HipResult<()> {
-        self.ensure_embedded_kernel(
-            ARGMAX_REGRID_PM_GFX1201_SYMBOL,
-            kernels::ARGMAX_REGRID_PM_GFX1201,
-            ARGMAX_REGRID_PM_GFX1201_SYMBOL,
-        )?;
+        let (sym, img) = if self.arch_caps.is_gfx1200() {
+            (
+                ARGMAX_REGRID_PM_GFX1200_SYMBOL,
+                kernels::ARGMAX_REGRID_PM_GFX1200,
+            )
+        } else {
+            (
+                ARGMAX_REGRID_PM_GFX1201_SYMBOL,
+                kernels::ARGMAX_REGRID_PM_GFX1201,
+            )
+        };
+        self.ensure_embedded_kernel(sym, img, sym)?;
         let dp = data.buf.as_ptr();
         let rp = result.buf.as_ptr();
         let nn = n as i32;
@@ -228,7 +241,7 @@ impl Gpu {
             &nn as *const _ as *mut c_void,
         ];
         self.launch_maybe_blob(
-            ARGMAX_REGRID_PM_GFX1201_SYMBOL,
+            sym,
             [batch_size as u32, 1, 1],
             [SELECT_REGRID_BLOCK, 1, 1],
             0,
@@ -266,7 +279,9 @@ impl Gpu {
         batch_size: usize,
     ) -> HipResult<()> {
         self.bind_thread()?;
-        if !self.arch_caps.is_gfx1201() || n > ARGMAX_REGRID_PM_MAX_N {
+        if !(self.arch_caps.is_gfx1201() || self.arch_caps.is_gfx1200())
+            || n > ARGMAX_REGRID_PM_MAX_N
+        {
             return Err(hip_bridge::HipError::new(
                 0,
                 "argmax_f32_batched_regrid_pm_forced: exact gfx1201 and n <= 2^29 only",

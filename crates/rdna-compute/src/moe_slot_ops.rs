@@ -40,6 +40,8 @@ use hip_bridge::HipResult;
 /// (`peacemaker-isa emit --kernel moe_down_combine_grouped_bf16in_pm --arch gfx1201`).
 pub const MOE_DOWN_COMBINE_BF16IN_PM_GFX1201_SYMBOL: &str =
     "moe_down_combine_grouped_bf16in_pm_gfx1201";
+pub const MOE_DOWN_COMBINE_BF16IN_PM_GFX1200_SYMBOL: &str =
+    "moe_down_combine_grouped_bf16in_pm_gfx1200";
 /// The gfx1100 twin of [`MOE_DOWN_COMBINE_BF16IN_PM_GFX1201_SYMBOL`].
 pub const MOE_DOWN_COMBINE_BF16IN_PM_GFX1100_SYMBOL: &str =
     "moe_down_combine_grouped_bf16in_pm_gfx1100";
@@ -58,6 +60,8 @@ pub const MOE_DOWN_COMBINE_BF16IN_MAX_K_TOP: usize = 8;
 /// twin (bundle `kernels/moe_slot_ops_v2_pm_gfx1201.hxaco`).
 pub const MOE_DOWN_COMBINE_BF16IN_V2_PM_GFX1201_SYMBOL: &str =
     "moe_down_combine_grouped_bf16in_v2_pm_gfx1201";
+pub const MOE_DOWN_COMBINE_BF16IN_V2_PM_GFX1200_SYMBOL: &str =
+    "moe_down_combine_grouped_bf16in_v2_pm_gfx1200";
 /// Output columns of one v2 workgroup: 256 lanes x eight contiguous columns.
 pub const MOE_DOWN_COMBINE_V2_COLS_PER_BLOCK: usize = 2048;
 /// HIP's grid y extent limit.
@@ -83,6 +87,10 @@ fn moe_slot_ops_kernel(arch: &str) -> Option<(&'static [u8], &'static str)> {
             kernels::MOE_SLOT_OPS_PM_GFX1201,
             MOE_DOWN_COMBINE_BF16IN_PM_GFX1201_SYMBOL,
         )),
+        "gfx1200" => Some((
+            kernels::MOE_SLOT_OPS_PM_GFX1200,
+            MOE_DOWN_COMBINE_BF16IN_PM_GFX1200_SYMBOL,
+        )),
         _ => None,
     }
 }
@@ -107,6 +115,10 @@ pub fn moe_slot_ops_pm_names(arch: &str) -> Option<(&'static str, &'static str)>
             "moe_slot_ops_pm_gfx1201",
             MOE_DOWN_COMBINE_BF16IN_PM_GFX1201_SYMBOL,
         )),
+        "gfx1200" => Some((
+            "moe_slot_ops_pm_gfx1200",
+            MOE_DOWN_COMBINE_BF16IN_PM_GFX1200_SYMBOL,
+        )),
         _ => None,
     }
 }
@@ -119,6 +131,10 @@ pub(crate) fn moe_slot_ops_v2_kernel(arch: &str) -> Option<(&'static [u8], &'sta
         "gfx1201" => Some((
             kernels::MOE_SLOT_OPS_V2_PM_GFX1201,
             MOE_DOWN_COMBINE_BF16IN_V2_PM_GFX1201_SYMBOL,
+        )),
+        "gfx1200" => Some((
+            kernels::MOE_SLOT_OPS_V2_PM_GFX1200,
+            MOE_DOWN_COMBINE_BF16IN_V2_PM_GFX1200_SYMBOL,
         )),
         _ => None,
     }
@@ -421,12 +437,13 @@ mod tests {
             ("gfx1150", MOE_DOWN_COMBINE_BF16IN_PM_GFX1150_SYMBOL),
             ("gfx1151", MOE_DOWN_COMBINE_BF16IN_PM_GFX1151_SYMBOL),
             ("gfx1201", MOE_DOWN_COMBINE_BF16IN_PM_GFX1201_SYMBOL),
+            ("gfx1200", MOE_DOWN_COMBINE_BF16IN_PM_GFX1200_SYMBOL),
         ] {
             let (_, symbol) = moe_slot_ops_kernel(arch).unwrap();
             assert_eq!(symbol, want);
             assert!(symbol.ends_with(arch));
         }
-        for arch in ["gfx1200", "gfx1101", "gfx942", "gfx1030", "gfx11", ""] {
+        for arch in ["gfx1101", "gfx942", "gfx1030", "gfx11", ""] {
             assert!(moe_slot_ops_kernel(arch).is_none(), "{arch:?}");
         }
     }
@@ -528,10 +545,11 @@ mod tests {
         assert_ne!(v2_symbol, v1_symbol);
         assert_ne!(v2_image, v1_image, "v2 has its own bundle");
         for arch in [
-            "gfx1200", "gfx1100", "gfx1101", "gfx1151", "gfx942", "gfx1030", "gfx11", "",
+            "gfx1100", "gfx1101", "gfx1151", "gfx942", "gfx1030", "gfx11", "",
         ] {
             assert!(moe_slot_ops_v2_kernel(arch).is_none(), "{arch:?}");
         }
+        assert!(moe_slot_ops_v2_kernel("gfx1200").is_some());
     }
 
     #[test]

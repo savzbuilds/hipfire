@@ -49,8 +49,8 @@ pub fn hc8_swizzled_offset(r: usize, c: usize, k: usize) -> usize {
 
 impl Gpu {
     fn hc8_check(&self, w: &GpuTensor, m: usize, k: usize) -> HipResult<usize> {
-        if self.arch != "gfx1201" {
-            return Err(err("requires exact gfx1201"));
+        if !matches!(self.arch.as_str(), "gfx1201" | "gfx1200") {
+            return Err(err("requires exact gfx1200/gfx1201"));
         }
         if w.dtype != DType::HC8E4M3Row {
             return Err(err(format!("weight is {:?}, not HC8E4M3Row", w.dtype)));
@@ -190,9 +190,10 @@ impl Gpu {
             .ok()
             .filter(|&n| n < (1 << 31))
             .ok_or_else(|| err("weight too large"))?;
-        hc8::verify_image().map_err(err)?;
+        hc8::verify_image_for_arch(&self.arch).map_err(err)?;
         self.bind_thread()?;
-        self.ensure_embedded_kernel(hc8::MODULE, hc8::IMAGE, entry)?;
+        let (module, image) = hc8::object_for_arch(&self.arch);
+        self.ensure_embedded_kernel(module, image, entry)?;
         // Kernarg (32 B): q u64@0, s u64@8 (right after q), out u64@16, m u32@24, k u32@28.
         let mut args = [0u8; 32];
         let qp = src as u64;

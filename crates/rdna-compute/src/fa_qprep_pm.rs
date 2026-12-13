@@ -25,6 +25,17 @@ use std::ffi::c_void;
 pub const MODULE: &str = "fa_qprep_pm_gfx1201";
 pub const SYMBOL: &str = "attention_fa2_qprep_pm_gfx1201";
 pub const IMAGE: &[u8] = include_bytes!("../../../kernels/fa_qprep_pm_gfx1201.hxaco");
+
+pub const MODULE_GFX1200: &str = "fa_qprep_pm_gfx1200";
+pub const SYMBOL_GFX1200: &str = "attention_fa2_qprep_pm_gfx1200";
+pub const IMAGE_GFX1200: &[u8] = include_bytes!("../../../kernels/fa_qprep_pm_gfx1200.hxaco");
+
+pub fn object_for_arch(arch: &str) -> (&'static str, &'static [u8], &'static str) {
+    match arch {
+        "gfx1200" => (MODULE_GFX1200, IMAGE_GFX1200, SYMBOL_GFX1200),
+        _ => (MODULE, IMAGE, SYMBOL),
+    }
+}
 pub const HEADS: usize = 16;
 pub const HEAD_DIM: usize = 256;
 /// Floats per row of the captured angle table: `cos[0..32]` then `sin[32..64]`.
@@ -245,8 +256,8 @@ impl Gpu {
                 "eager only: capture and replay recording are unsupported",
             ));
         }
-        if self.arch != "gfx1201" {
-            return Err(err("requires gfx1201; no HIP fallback"));
+        if !matches!(self.arch.as_str(), "gfx1201" | "gfx1200") {
+            return Err(err("requires gfx1201/gfx1200; no HIP fallback"));
         }
         Ok(())
     }
@@ -291,7 +302,8 @@ impl Gpu {
         require_span(weight, HEAD_DIM * 4, "q-norm weight")?;
         require_span(angles, rows * ANGLE_STRIDE * 4, "angles")?;
         self.bind_thread()?;
-        self.ensure_embedded_kernel(MODULE, IMAGE, SYMBOL)?;
+        let (module, image, symbol) = object_for_arch(&self.arch);
+        self.ensure_embedded_kernel(module, image, symbol)?;
         let mut args = kernargs(
             interleaved.buf.as_ptr(),
             q16.buf.as_ptr(),
@@ -302,7 +314,7 @@ impl Gpu {
             eps,
         );
         self.launch_blob_recorded(
-            SYMBOL,
+            symbol,
             grid(rows),
             BLOCK,
             0,
@@ -407,12 +419,16 @@ mod tests {
             ok(true, false, "gfx1201", false, false, false, true, shape, 64, 64, 64),
             Err(R::PmDisabled)
         );
-        for arch in ["gfx1200", "gfx1151", "gfx1100", "gfx942", "unknown"] {
+        for arch in ["gfx1151", "gfx1100", "gfx942", "unknown"] {
             assert_eq!(
                 ok(true, true, arch, false, false, false, true, shape, 64, 64, 64),
                 Err(R::InventoryUnavailable)
             );
         }
+        assert_eq!(
+            ok(true, true, "gfx1200", false, false, false, true, shape, 64, 64, 64),
+            Ok(())
+        );
         assert_eq!(
             ok(true, true, "gfx1201", true, false, false, true, shape, 64, 64, 64),
             Err(R::Recording)
@@ -493,7 +509,7 @@ mod tests {
         assert_eq!(admit("gfx1201", None, Some(false)), Err(R::Disabled));
         assert_eq!(admit("gfx1201", Some(true), Some(false)), Err(R::Disabled));
         // Other architectures: unset is off for both flags; an explicit pair lacks the inventory.
-        for arch in ["gfx1200", "gfx1151", "gfx1100", "gfx942", "unknown"] {
+        for arch in ["gfx1151", "gfx1100", "gfx942", "unknown"] {
             assert_eq!(admit(arch, None, None), Err(R::Disabled), "{arch}");
             assert_eq!(admit(arch, None, Some(true)), Err(R::PmDisabled), "{arch}");
             assert_eq!(
@@ -502,6 +518,7 @@ mod tests {
                 "{arch}"
             );
         }
+        assert_eq!(admit("gfx1200", None, None), Ok(()));
     }
 
     #[test]
@@ -541,7 +558,7 @@ mod tests {
         );
         assert_eq!(admit("gfx1201", Some(true), Some(false)), Err(R::Disabled));
         // Other architectures: unset is off for both flags; an explicit pair lacks the inventory.
-        for arch in ["gfx1200", "gfx1151", "gfx1100", "gfx942", "unknown"] {
+        for arch in ["gfx1151", "gfx1100", "gfx942", "unknown"] {
             assert_eq!(admit(arch, None, None), Err(R::Disabled), "{arch}");
             assert_eq!(admit(arch, None, Some(true)), Err(R::PmDisabled), "{arch}");
             assert_eq!(
@@ -550,6 +567,7 @@ mod tests {
                 "{arch}"
             );
         }
+        assert_eq!(admit("gfx1200", None, None), Ok(()));
         let gate = |rec: bool,
                     cap: bool,
                     kv: Option<FaPrefillKvCodec>,

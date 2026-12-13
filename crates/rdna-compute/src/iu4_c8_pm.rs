@@ -54,6 +54,21 @@ pub const NORM_SYMBOL: &str = "iu4_c8_rmsnorm_rotate_pm_gfx1201";
 pub const IMAGE: &[u8] = include_bytes!("../../../kernels/iu4_c8_producer_pm_gfx1201.hxaco");
 pub const SIGMOID_ROTATE_SYMBOL: &str = "iu4_c8_sigmoid_rotate_pm_gfx1201";
 pub const NORM_OUT_SYMBOL: &str = "iu4_c8_rmsnorm_out_rotate_pm_gfx1201";
+
+pub const MODULE_GFX1200: &str = "iu4_c8_producer_pm_gfx1200";
+pub const ROTATE_SYMBOL_GFX1200: &str = "iu4_c8_rotate_pm_gfx1200";
+pub const NORM_SYMBOL_GFX1200: &str = "iu4_c8_rmsnorm_rotate_pm_gfx1200";
+pub const IMAGE_GFX1200: &[u8] = include_bytes!("../../../kernels/iu4_c8_producer_pm_gfx1200.hxaco");
+pub const SIGMOID_ROTATE_SYMBOL_GFX1200: &str = "iu4_c8_sigmoid_rotate_pm_gfx1200";
+pub const NORM_OUT_SYMBOL_GFX1200: &str = "iu4_c8_rmsnorm_out_rotate_pm_gfx1200";
+
+pub fn object_for_arch(arch: &str) -> (&'static str, &'static [u8]) {
+    if arch == "gfx1200" {
+        (MODULE_GFX1200, IMAGE_GFX1200)
+    } else {
+        (MODULE, IMAGE)
+    }
+}
 pub const KERNARG_BYTES: usize = 72;
 /// Kernarg bytes of the two folded exports (the frozen block plus one pointer @72).
 pub const KERNARG_BYTES_EXT: usize = 80;
@@ -234,12 +249,21 @@ impl Variant {
     fn is_norm(self) -> bool {
         matches!(self, Self::Norm | Self::NormOut)
     }
-    fn symbol(self) -> &'static str {
-        match self {
-            Self::Rotate => ROTATE_SYMBOL,
-            Self::Norm => NORM_SYMBOL,
-            Self::SigmoidRotate => SIGMOID_ROTATE_SYMBOL,
-            Self::NormOut => NORM_OUT_SYMBOL,
+    fn symbol_for_arch(self, arch: &str) -> &'static str {
+        if arch == "gfx1200" {
+            match self {
+                Self::Rotate => ROTATE_SYMBOL_GFX1200,
+                Self::Norm => NORM_SYMBOL_GFX1200,
+                Self::SigmoidRotate => SIGMOID_ROTATE_SYMBOL_GFX1200,
+                Self::NormOut => NORM_OUT_SYMBOL_GFX1200,
+            }
+        } else {
+            match self {
+                Self::Rotate => ROTATE_SYMBOL,
+                Self::Norm => NORM_SYMBOL,
+                Self::SigmoidRotate => SIGMOID_ROTATE_SYMBOL,
+                Self::NormOut => NORM_OUT_SYMBOL,
+            }
         }
     }
     /// The kernarg bytes the export reads (the folded exports carry one extra pointer @72).
@@ -433,8 +457,8 @@ impl Gpu {
                 "eager only: capture and replay recording are unsupported",
             ));
         }
-        if self.arch != "gfx1201" {
-            return Err(err("requires gfx1201; no HIP fallback"));
+        if !matches!(self.arch.as_str(), "gfx1201" | "gfx1200") {
+            return Err(err("requires gfx1201/gfx1200; no HIP fallback"));
         }
         Ok(())
     }
@@ -598,9 +622,10 @@ impl Gpu {
                  folded exports: extra f32 [rows, k] operand, output spans disjoint)"
             )));
         }
-        let symbol = variant.symbol();
+        let symbol = variant.symbol_for_arch(&self.arch);
         self.ensure_mq_signs()?;
-        self.ensure_embedded_kernel(MODULE, IMAGE, symbol)?;
+        let (module, image) = object_for_arch(&self.arch);
+        self.ensure_embedded_kernel(module, image, symbol)?;
         let s1 = self.scratch.mq_signs1.as_ref().unwrap().buf.as_ptr();
         let s2 = self.scratch.mq_signs2.as_ref().unwrap().buf.as_ptr();
         let out_ptr = out.buf.as_ptr();

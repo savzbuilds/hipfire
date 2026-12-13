@@ -1180,10 +1180,10 @@ impl FeatureFlags {
         // The exact units that do not need the F16 WMMA route (H8a combine
         // zero-init, wave-per-token router) default on for
         // exact gfx1151 and gfx1201.
-        let exact_unit_default = matches!(arch, "gfx1151" | "gfx1201");
+        let exact_unit_default = matches!(arch, "gfx1151" | "gfx1201" | "gfx1200");
         // gfx1201 takes the H1 pairing and the retiled HC up+mix on its
         // default F16 WMMA HC read (levels 2/3 measured slower there).
-        let is_gfx1201 = arch == "gfx1201";
+        let is_gfx1201 = matches!(arch, "gfx1201" | "gfx1200");
 
         let mmq_screen_default: bool = false;
         let mmq_screen_threshold_default: f32 = if is_gfx906 { 0.50 } else { 0.10 };
@@ -1268,7 +1268,7 @@ impl FeatureFlags {
             gfx11_mmq_x128: parse_bool("HIPFIRE_GFX11_MMQ_X128"),
             iu4_prefill: parse_bool("HIPFIRE_IU4_PREFILL"),
             g12_iu4_isa: true,
-            pm_decode: parse_bool("HIPFIRE_PM_DECODE").unwrap_or(arch == "gfx1201"),
+            pm_decode: parse_bool("HIPFIRE_PM_DECODE").unwrap_or(matches!(arch, "gfx1201" | "gfx1200")),
             a8_prefill: parse_bool("HIPFIRE_A8_PREFILL").unwrap_or(false),
             gfx11_a8_prefill: parse_bool("HIPFIRE_GFX11_A8_PREFILL").unwrap_or(false),
             fa2_lloydv_q16: parse_bool("HIPFIRE_FA2_LLOYDV_Q16").unwrap_or(false),
@@ -1321,7 +1321,7 @@ impl FeatureFlags {
             // Exact gfx942 resolves by arch: no env var is read there (the field stays assignable so an
             // oracle can run the per-lane reference).
             qwen4_gdn_lanes: arch == "gfx942"
-                || parse_bool("HIPFIRE_QWEN4_GDN_LANES").unwrap_or(matches!(arch, "gfx1151" | "gfx1201")),
+                || parse_bool("HIPFIRE_QWEN4_GDN_LANES").unwrap_or(matches!(arch, "gfx1151" | "gfx1201" | "gfx1200")),
             qwen4_qsa_lanes: arch == "gfx942"
                 || parse_bool("HIPFIRE_QWEN4_QSA_LANES").unwrap_or(exact_unit_default),
             qwen4_gdn_lanes_rows: true,
@@ -1339,7 +1339,7 @@ impl FeatureFlags {
             qwen4_gdn_lanes_fuse: true,
             // gfx1100: byte-identical at +0.9 % decode (Kaden, #1130 D2).
             qwen4_moe_down_r4: parse_bool("HIPFIRE_QWEN4_MOE_DOWN_R4")
-                .unwrap_or(matches!(arch, "gfx1100" | "gfx1151" | "gfx1201")),
+                .unwrap_or(matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200")),
             qwen4_shared_down_fuse: parse_bool("HIPFIRE_QWEN4_SHARED_DOWN_FUSE")
                 .unwrap_or(arch == "gfx1151"),
             qwen4_decode_zba_x3: parse_bool("HIPFIRE_QWEN4_DECODE_ZBA_X3")
@@ -1348,7 +1348,7 @@ impl FeatureFlags {
                 .unwrap_or(arch == "gfx1151"),
             // gfx1100: byte-identical at +0.8 % decode (Kaden, #1130 D2).
             qwen4_ple_fuse: parse_bool("HIPFIRE_QWEN4_PLE_FUSE")
-                .unwrap_or(matches!(arch, "gfx1100" | "gfx1151" | "gfx1201")),
+                .unwrap_or(matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200")),
             gfx11_iu4_gridspec: parse_bool("HIPFIRE_GFX11_IU4_GRIDSPEC").unwrap_or(true),
             gfx11_iu4_shape: parse_bool("HIPFIRE_GFX11_IU4_SHAPE").unwrap_or(true),
             gemv_prefetch: parse_bool("HIPFIRE_GEMV_PREFETCH"),
@@ -1504,7 +1504,7 @@ impl FeatureFlags {
             gfx1100_q8x_verify: parse_bool("HIPFIRE_GFX1100_Q8X_VERIFY").unwrap_or(arch == "gfx1100"),
             gfx1100_router_w64: parse_router_w64("HIPFIRE_GFX1100_ROUTER_W64"),
             page_eviction: exact_tri("HIPFIRE_PAGE_EVICTION"),
-            widened_pbs_grow_only: matches!(arch, "gfx1100" | "gfx1201")
+            widened_pbs_grow_only: matches!(arch, "gfx1100" | "gfx1201" | "gfx1200")
                 && value("HIPFIRE_WIDENED_PBS_GROW_ONLY").ok().as_deref() != Some("off"),
             qwen4_expert_hotset_gfx1100: exact_tri("HIPFIRE_QWEN4_EXPERT_HOTSET_GFX1100"),
             qwen4_d2_mixed_cpwait: exact_tri("HIPFIRE_QWEN4_D2_MIXED_CPWAIT"),
@@ -1521,30 +1521,30 @@ impl FeatureFlags {
             gfx12_mq4v2_gateup_k5120: parse_bool("HIPFIRE_GFX12_MQ4V2_GATEUP_K5120")
                 .unwrap_or(false),
             gfx12_mq4v2_fp8_gateup: parse_bool("HIPFIRE_GFX12_MQ4V2_FP8_GATEUP")
-                .unwrap_or(arch == "gfx1201"),
+                .unwrap_or(matches!(arch, "gfx1201" | "gfx1200")),
             gfx12_mq4v2_fp8_resid: parse_bool("HIPFIRE_GFX12_MQ4V2_FP8_RESID")
-                .unwrap_or(arch == "gfx1201"),
+                .unwrap_or(matches!(arch, "gfx1201" | "gfx1200")),
             gfx12_mq4v2_fp8_qkvza: parse_bool("HIPFIRE_GFX12_MQ4V2_FP8_QKVZA")
-                .unwrap_or(arch == "gfx1201"),
+                .unwrap_or(matches!(arch, "gfx1201" | "gfx1200")),
             gfx12_mq4v2_fp8_qkv: parse_bool("HIPFIRE_GFX12_MQ4V2_FP8_QKV")
-                .unwrap_or(arch == "gfx1201"),
-            wmma_batch_tiles: parse_bool("HIPFIRE_WMMA_BATCH_TILES").unwrap_or(arch == "gfx1201"),
-            cb_verify_chunk128: parse_bool("HIPFIRE_CB_VERIFY_CHUNK128").unwrap_or(arch == "gfx1201"),
+                .unwrap_or(matches!(arch, "gfx1201" | "gfx1200")),
+            wmma_batch_tiles: parse_bool("HIPFIRE_WMMA_BATCH_TILES").unwrap_or(matches!(arch, "gfx1201" | "gfx1200")),
+            cb_verify_chunk128: parse_bool("HIPFIRE_CB_VERIFY_CHUNK128").unwrap_or(matches!(arch, "gfx1201" | "gfx1200")),
             cb_verify_pm: parse_bool("HIPFIRE_CB_VERIFY_PM").unwrap_or(true),
             cb_verify_fp8: parse_bool("HIPFIRE_CB_VERIFY_FP8").unwrap_or(false),
             cb_verify_iu4: parse_bool("HIPFIRE_CB_VERIFY_IU4"),
             gfx12_mq4v2_fp8_v2: parse_bool("HIPFIRE_GFX12_MQ4V2_FP8_V2")
-                .unwrap_or(arch == "gfx1201"),
-            gfx12_gdn_pre_fused: arch == "gfx1201",
-            gfx12_gdn_chunk_scan: matches!(arch, "gfx1100" | "gfx1151" | "gfx1201"),
-            gfx12_silu_quant_fused: arch == "gfx1201",
-            gfx12_producer_quant_fused: arch == "gfx1201",
-            g12_norm: arch == "gfx1201",
-            g12_dec_norm: matches!(arch, "gfx1201" | "gfx1151"),
+                .unwrap_or(matches!(arch, "gfx1201" | "gfx1200")),
+            gfx12_gdn_pre_fused: matches!(arch, "gfx1201" | "gfx1200"),
+            gfx12_gdn_chunk_scan: matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200"),
+            gfx12_silu_quant_fused: matches!(arch, "gfx1201" | "gfx1200"),
+            gfx12_producer_quant_fused: matches!(arch, "gfx1201" | "gfx1200"),
+            g12_norm: matches!(arch, "gfx1201" | "gfx1200"),
+            g12_dec_norm: matches!(arch, "gfx1201" | "gfx1200" | "gfx1151"),
             gfx1100_dec_norm: arch == "gfx1100",
             gfx11_producer_quant_fused: matches!(arch, "gfx1100" | "gfx1151"),
-            gfx12_fp8_stream: arch == "gfx1201",
-            gfx12_fa2_prefill: parse_bool("HIPFIRE_GFX12_FA2_PREFILL").unwrap_or(arch == "gfx1201"),
+            gfx12_fp8_stream: matches!(arch, "gfx1201" | "gfx1200"),
+            gfx12_fa2_prefill: parse_bool("HIPFIRE_GFX12_FA2_PREFILL").unwrap_or(matches!(arch, "gfx1201" | "gfx1200")),
             fa_prefill_pm: crate::prefill_route_capabilities::enabled(
                 value("HIPFIRE_FA_PREFILL_PM").ok().map(|raw| {
                     hipfire_config::parse_typed_bool(&raw).expect(
@@ -1590,11 +1590,11 @@ impl FeatureFlags {
                 arch,
                 crate::prefill_route_capabilities::PrefillRoute::GdnMoeChunkScan,
             ),
-            gfx12_fa_packet: arch == "gfx1201",
-            attn_qresident: parse_bool("HIPFIRE_ATTN_QRESIDENT").unwrap_or(arch == "gfx1201"),
-            attn_qresident_v2: arch == "gfx1201",
+            gfx12_fa_packet: matches!(arch, "gfx1201" | "gfx1200"),
+            attn_qresident: parse_bool("HIPFIRE_ATTN_QRESIDENT").unwrap_or(matches!(arch, "gfx1201" | "gfx1200")),
+            attn_qresident_v2: matches!(arch, "gfx1201" | "gfx1200"),
             verify_attn: parse_bool("HIPFIRE_VERIFY_ATTN")
-                .unwrap_or(matches!(arch, "gfx1201" | "gfx1100" | "gfx1151")),
+                .unwrap_or(matches!(arch, "gfx1201" | "gfx1200" | "gfx1100" | "gfx1151")),
             gfx1100_fa2_split_verify: parse_bool("HIPFIRE_GFX1100_FA2_SPLIT_VERIFY")
                 .unwrap_or(arch == "gfx1100"),
             gfx1100_dflash_snapshot_overlap: parse_bool("HIPFIRE_GFX1100_DFLASH_SNAPSHOT_OVERLAP")
@@ -1602,10 +1602,10 @@ impl FeatureFlags {
             gfx1100_wmma_verify_attn: parse_bool("HIPFIRE_GFX1100_WMMA_VERIFY_ATTN")
                 .unwrap_or(arch == "gfx1100"),
             gfx12_fa_prep_fused: parse_bool("HIPFIRE_GFX12_FA_PREP_FUSED")
-                .unwrap_or(arch == "gfx1201"),
+                .unwrap_or(matches!(arch, "gfx1201" | "gfx1200")),
             gfx12_fa_prep_fp8q: parse_bool("HIPFIRE_GFX12_FA_PREP_FP8Q")
-                .unwrap_or(arch == "gfx1201"),
-            fa_qresident_pm: parse_bool("HIPFIRE_FA_QRESIDENT_PM").unwrap_or(arch == "gfx1201"),
+                .unwrap_or(matches!(arch, "gfx1201" | "gfx1200")),
+            fa_qresident_pm: parse_bool("HIPFIRE_FA_QRESIDENT_PM").unwrap_or(matches!(arch, "gfx1201" | "gfx1200")),
             gfx11_q8_fa2_wide: parse_bool("HIPFIRE_GFX11_Q8_FA2_WIDE")
                 .unwrap_or(matches!(arch, "gfx1100" | "gfx1151")),
             gfx11_fa2_prefill: parse_bool("HIPFIRE_GFX11_FA2_PREFILL")
@@ -1624,17 +1624,17 @@ impl FeatureFlags {
             gemma4_batched_embedding_prefill: parse_bool(
                 "HIPFIRE_GEMMA4_BATCHED_EMBEDDING_PREFILL",
             )
-            .unwrap_or(matches!(arch, "gfx1100" | "gfx1151" | "gfx1201")),
+            .unwrap_or(matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200")),
             gemma4_ple_batched_prefill: parse_bool("HIPFIRE_GEMMA4_PLE_BATCHED_PREFILL")
                 .unwrap_or(false),
             gemma4_ple_branch_batched_prefill: parse_bool(
                 "HIPFIRE_GEMMA4_PLE_BRANCH_BATCHED_PREFILL",
             )
-            .unwrap_or(matches!(arch, "gfx1100" | "gfx1151" | "gfx1201")),
+            .unwrap_or(matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200")),
             gemma4_ple_activation_fused_prefill: parse_bool(
                 "HIPFIRE_GEMMA4_PLE_ACTIVATION_FUSED_PREFILL",
             )
-            .unwrap_or(matches!(arch, "gfx1100" | "gfx1151" | "gfx1201")),
+            .unwrap_or(matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200")),
             rope_interleaved_legacy: value("HIPFIRE_ROPE_INTERLEAVED_LEGACY").ok().as_deref()
                 == Some("1"),
             wo_wmma_variant: value("HIPFIRE_WO_WMMA_VARIANT").ok(),
@@ -1675,9 +1675,9 @@ impl FeatureFlags {
             draft_shared_ctx_kv_rotation: arch == "gfx1100",
             fn_lane_pm_rows: parse_bool("HIPFIRE_FN_LANE_PM_ROWS").unwrap_or(arch == "gfx1151"),
             mq6_rows_split: parse_bool("HIPFIRE_MQ6_ROWS_SPLIT")
-                .unwrap_or(matches!(arch, "gfx1201" | "gfx1100")),
+                .unwrap_or(matches!(arch, "gfx1201" | "gfx1200" | "gfx1100")),
             gfx12_gate_up_tile_loop: parse_bool("HIPFIRE_GFX12_GATE_UP_TILE_LOOP")
-                .unwrap_or(arch == "gfx1201"),
+                .unwrap_or(matches!(arch, "gfx1201" | "gfx1200")),
             qwen4_qsa_extent_check: matches!(qsa_extent_mode.as_deref(), Some("1" | "2")),
             qwen4_qsa_extent_sync: qsa_extent_mode.as_deref() == Some("2"),
             qwen4_qsa_code_check: value("HIPFIRE_QWEN4_QSA_CODE_CHECK").ok().as_deref()
@@ -1805,7 +1805,7 @@ impl FeatureFlags {
     /// Arches with a production MQ3V25 A4 consumer
     /// (`Gpu::gemm_mq3v25_residual_iu4`): exact gfx1100, gfx1151 and gfx1201.
     fn mq3v25_a4_consumer_arch(&self) -> bool {
-        matches!(self.arch.as_str(), "gfx1100" | "gfx1151" | "gfx1201")
+        matches!(self.arch.as_str(), "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200")
     }
 
     /// Symmetric qt49 W3A4 prefill for an artifact whose loader validated the
@@ -1829,14 +1829,14 @@ impl FeatureFlags {
     /// Symmetric qt49 W3A8 prefill: explicit developer opt-in on exact
     /// gfx1201 only. Wins over [`Self::mq3v25_a4_enabled`].
     pub fn mq3v25_a8_enabled(&self, symmetric: bool) -> bool {
-        self.mq3v25_a8 && symmetric && self.arch == "gfx1201"
+        self.mq3v25_a8 && symmetric && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// A8 projection route, only when explicitly selected: `HIPFIRE_A8_PREFILL`
     /// on exact gfx1201 (replacing FP8), `kernel.gfx11_a8_prefill` on exact
     /// gfx1100/gfx1151 (replacing IU4).
     pub fn a8_prefill_enabled(&self) -> bool {
-        (self.a8_prefill && self.arch == "gfx1201")
+        (self.a8_prefill && matches!(self.arch.as_str(), "gfx1201" | "gfx1200"))
             || (self.gfx11_a8_prefill && matches!(self.arch.as_str(), "gfx1100" | "gfx1151"))
     }
 
@@ -1855,12 +1855,12 @@ impl FeatureFlags {
 
     /// Dense GDN gate + out-projection A8 producer fusion. Exact gfx1201 only.
     pub fn qwen4_gdn_i8_fuse_enabled(&self) -> bool {
-        self.qwen4_gdn_i8_fuse && self.arch == "gfx1201"
+        self.qwen4_gdn_i8_fuse && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// Dense-GDN chain: the load-batched producer. Exact gfx1201 only.
     pub fn qwen4_gdn_chain_fuse_enabled(&self) -> bool {
-        self.qwen4_gdn_chain_fuse && self.arch == "gfx1201"
+        self.qwen4_gdn_chain_fuse && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// Dense-GDN chain with the BF16 qkv projection (opt-in; needs the chain fusion on).
@@ -1879,19 +1879,19 @@ impl FeatureFlags {
     /// MQ6 stream-split few-row verify kernels (`HIPFIRE_MQ6_ROWS_SPLIT`, exact
     /// gfx1201 / gfx1100: on unless `0`).
     pub fn mq6_rows_split_enabled(&self) -> bool {
-        self.mq6_rows_split && matches!(self.arch.as_str(), "gfx1201" | "gfx1100")
+        self.mq6_rows_split && matches!(self.arch.as_str(), "gfx1201" | "gfx1200" | "gfx1100")
     }
 
     /// Packed-epilogue MQ6 few-row kernels. Exact gfx1201 only; gfx1100 is not admitted.
     pub fn qwen4_mq6_r8_pk_enabled(&self) -> bool {
-        self.arch == "gfx1201" && self.mq6_rows_split_enabled()
+        matches!(self.arch.as_str(), "gfx1201" | "gfx1200") && self.mq6_rows_split_enabled()
     }
 
     /// gfx1201 MQ4G256V2 gate+up verify: the one-tile WMMA kernel loops over row
     /// tiles on a grid no larger than the resident wave slots
     /// (`HIPFIRE_GFX12_GATE_UP_TILE_LOOP`, gfx1201: on unless `0`). Exact gfx1201 only.
     pub fn gfx12_gate_up_tile_loop_enabled(&self) -> bool {
-        self.gfx12_gate_up_tile_loop && self.arch == "gfx1201"
+        self.gfx12_gate_up_tile_loop && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// GQA-shared fwht4-K decode tile (`attention_flash_fwht4_tile_gqa_gfx11`,
@@ -1908,7 +1908,7 @@ impl FeatureFlags {
     /// 3 = + the shared-down fold writes them. Exact gfx1151 / gfx1201;
     /// each stage still needs the F16 WMMA prefill route it hooks into.
     pub fn qwen4_hc_fuse_level(&self) -> u8 {
-        if matches!(self.arch.as_str(), "gfx1151" | "gfx1201") {
+        if matches!(self.arch.as_str(), "gfx1151" | "gfx1201" | "gfx1200") {
             self.qwen4_hc_fuse.min(3)
         } else {
             0
@@ -1954,68 +1954,68 @@ impl FeatureFlags {
     /// H3: the retiled operand-swapped HC up+mix read tail
     /// (`HIPFIRE_QWEN4_HC_UP_TILE`). Exact gfx1151 / gfx1201.
     pub fn qwen4_hc_up_tile_enabled(&self) -> bool {
-        self.qwen4_hc_up_tile && matches!(self.arch.as_str(), "gfx1151" | "gfx1201")
+        self.qwen4_hc_up_tile && matches!(self.arch.as_str(), "gfx1151" | "gfx1201" | "gfx1200")
     }
 
     /// The persistent W-stationary HC up+mix entry (`HIPFIRE_QWEN4_HC_UP_V2`).
     /// Exact gfx1201 and gfx1151.
     pub fn qwen4_hc_up_v2_enabled(&self) -> bool {
-        self.qwen4_hc_up_v2 && matches!(self.arch.as_str(), "gfx1201" | "gfx1151")
+        self.qwen4_hc_up_v2 && matches!(self.arch.as_str(), "gfx1201" | "gfx1200" | "gfx1151")
     }
 
     /// H8a: the MoE combine zero-initializes its own output instead of
     /// accumulating into a cleared tensor (`HIPFIRE_QWEN4_MOE_COMBINE_ZINIT`).
     /// Exact gfx1151 / gfx1201.
     pub fn qwen4_moe_combine_zinit_enabled(&self) -> bool {
-        self.qwen4_moe_combine_zinit && matches!(self.arch.as_str(), "gfx1151" | "gfx1201")
+        self.qwen4_moe_combine_zinit && matches!(self.arch.as_str(), "gfx1151" | "gfx1201" | "gfx1200")
     }
 
     /// FFN zero-fill absorb on the wide-verify int8 MoE chain
     /// (`HIPFIRE_QWEN4_FFN_CLEAR_ABSORB`): exact gfx1201 only.
     pub fn qwen4_ffn_clear_absorb_enabled(&self) -> bool {
-        self.qwen4_ffn_clear_absorb && self.arch == "gfx1201"
+        self.qwen4_ffn_clear_absorb && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// FFN zero-fill absorb on the few-row epilogue-fused MoE route
     /// (`HIPFIRE_QWEN4_FFN_CLEAR_ABSORB_ROWS`): exact gfx1201 only.
     pub fn qwen4_ffn_clear_absorb_rows_enabled(&self) -> bool {
-        self.qwen4_ffn_clear_absorb_rows && self.arch == "gfx1201"
+        self.qwen4_ffn_clear_absorb_rows && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// Inline-order wide-verify combine (`HIPFIRE_QWEN4_MOE_COMBINE_INLINE_ORDER`): exact
     /// gfx1201 only, default on, `=0` opts out.
     pub fn qwen4_moe_combine_inline_order_enabled(&self) -> bool {
-        self.qwen4_moe_combine_inline_order && self.arch == "gfx1201"
+        self.qwen4_moe_combine_inline_order && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// MTP draft-head launch-glue fold (`HIPFIRE_QWEN4_DRAFT_GLUE_FOLD`): exact gfx1201 and exact
     /// gfx942, default on, `0` is the kill switch.
     pub fn qwen4_draft_glue_fold_enabled(&self) -> bool {
-        self.qwen4_draft_glue_fold && matches!(self.arch.as_str(), "gfx1201" | "gfx942")
+        self.qwen4_draft_glue_fold && matches!(self.arch.as_str(), "gfx1201" | "gfx1200" | "gfx942")
     }
 
     /// MTP draft ranking row batch (`HIPFIRE_QWEN4_DRAFT_TOPK8_ROWS`): exact gfx1201 only,
     /// default on, `0` is the kill switch.
     pub fn qwen4_draft_topk8_rows_enabled(&self) -> bool {
-        self.qwen4_draft_topk8_rows && self.arch == "gfx1201"
+        self.qwen4_draft_topk8_rows && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// Async window prepare of the EP mesh lanes (`HIPFIRE_QWEN4_LANE_PREPARE_ASYNC`): exact
     /// gfx1201 only, default on, `0` is the kill switch.
     pub fn qwen4_lane_prepare_async_enabled(&self) -> bool {
-        self.qwen4_lane_prepare_async && self.arch == "gfx1201"
+        self.qwen4_lane_prepare_async && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// Lane commit fill (`HIPFIRE_QWEN4_LANE_COMMIT_FILL`): exact gfx1201 only, default on,
     /// `0` is the kill switch.
     pub fn qwen4_lane_commit_fill_enabled(&self) -> bool {
-        self.qwen4_lane_commit_fill && self.arch == "gfx1201"
+        self.qwen4_lane_commit_fill && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// EP partial tile mask implicit zeros (`HIPFIRE_QWEN4_EP_PMASK_IMPLICIT_ZERO`):
     /// exact gfx1201 only.
     pub fn qwen4_ep_pmask_implicit_zero_enabled(&self) -> bool {
-        self.qwen4_ep_pmask_implicit_zero && self.arch == "gfx1201"
+        self.qwen4_ep_pmask_implicit_zero && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// `HIPFIRE_QWEN4_EP_PMASK_IMPLICIT_ZERO_POISON=1` (developer): fill instead of skip.
@@ -2041,7 +2041,7 @@ impl FeatureFlags {
     /// hands the write its gates; the out-projection epilogue levels (>= 2) are
     /// NOT required and stay off by default on gfx1201.
     pub fn qwen4_hc_row_fold_mixer_gfx1201_enabled(&self) -> bool {
-        self.qwen4_hc_row_fold && self.arch == "gfx1201" && self.qwen4_hc_fuse_level() >= 1
+        self.qwen4_hc_row_fold && matches!(self.arch.as_str(), "gfx1201" | "gfx1200") && self.qwen4_hc_fuse_level() >= 1
     }
 
     /// gfx1201 MoE-tail row fold (`HIPFIRE_QWEN4_HC_ROW_FOLD`, default on, `=0`
@@ -2057,18 +2057,18 @@ impl FeatureFlags {
     /// gfx1151 and exact gfx1201 (both default on, `=0` kills it); exact gfx942 on by arch
     /// (no env var is read there).
     pub fn qwen4_gdn_lanes_enabled(&self) -> bool {
-        self.qwen4_gdn_lanes && matches!(self.arch.as_str(), "gfx1151" | "gfx1201" | "gfx942")
+        self.qwen4_gdn_lanes && matches!(self.arch.as_str(), "gfx1151" | "gfx1201" | "gfx1200" | "gfx942")
     }
 
     /// Multi-lane fn-lanes GDN verify-rows core. Exact gfx1201 only, and it needs
     /// [`Self::qwen4_gdn_lanes_enabled`] too (`HIPFIRE_QWEN4_GDN_LANES=0` kills both).
     pub fn qwen4_gdn_lanes_rows_enabled(&self) -> bool {
-        self.qwen4_gdn_lanes_rows && self.qwen4_gdn_lanes_enabled() && self.arch == "gfx1201"
+        self.qwen4_gdn_lanes_rows && self.qwen4_gdn_lanes_enabled() && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// Lane-step GDN verify capture written in place. Exact gfx1201 only.
     pub fn qwen4_gdn_capture_direct_enabled(&self) -> bool {
-        self.arch == "gfx1201"
+        matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// Lane-batched PLE chain of an AR lane step: the key / value projections once over the
@@ -2079,42 +2079,42 @@ impl FeatureFlags {
 
     /// All-rows HC stages of an AR lane step. Exact gfx1201 and gfx942 only.
     pub fn qwen4_lane_hc_allrows_enabled(&self) -> bool {
-        self.qwen4_lane_hc_allrows && matches!(self.arch.as_str(), "gfx1201" | "gfx942")
+        self.qwen4_lane_hc_allrows && matches!(self.arch.as_str(), "gfx1201" | "gfx1200" | "gfx942")
     }
 
     /// All-rows non-MoE stages of an AR / verify lane step. Exact gfx1201 and gfx942 only; it
     /// only refines the all-rows HC segment, so it is inert while the HC stages are off.
     pub fn qwen4_lane_allrows_enabled(&self) -> bool {
-        self.qwen4_lane_allrows && matches!(self.arch.as_str(), "gfx1201" | "gfx942")
+        self.qwen4_lane_allrows && matches!(self.arch.as_str(), "gfx1201" | "gfx1200" | "gfx942")
     }
 
     /// Lab: the routed MoE of an all-rows lane step is one call over every row. Exact gfx1201
     /// and gfx942 only; it only refines the all-rows non-MoE stages, so it is inert without them.
     pub fn qwen4_lane_allrows_moe_enabled(&self) -> bool {
-        self.qwen4_lane_allrows_moe && matches!(self.arch.as_str(), "gfx1201" | "gfx942")
+        self.qwen4_lane_allrows_moe && matches!(self.arch.as_str(), "gfx1201" | "gfx1200" | "gfx942")
     }
 
     /// Lab: the all-rows lane steps run in the wide few-row verify scope
     /// (`HIPFIRE_QWEN4_LANE_ALLROWS_EXACT`). Exact gfx1201 only, default off.
     pub fn qwen4_lane_allrows_exact_enabled(&self) -> bool {
-        self.qwen4_lane_allrows_exact && self.arch == "gfx1201"
+        self.qwen4_lane_allrows_exact && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// One all-rows LM head for the final rows of an EP prefill wave. Exact gfx1201 only.
     pub fn qwen4_wave_head_one_enabled(&self) -> bool {
-        self.arch == "gfx1201"
+        matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// The sampled lane rows' D2H lands in pinned host memory. Exact gfx1201 only (the
     /// pageable `Vec` path runs elsewhere).
     pub fn qwen4_lane_pinned_logits_enabled(&self) -> bool {
-        self.arch == "gfx1201"
+        matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// Qwen4 EP lanes draw T>0 tokens on the device. Exact gfx1201 only; off under
     /// `serve.batch_exact = seeded` (see the `qwen4_lane_device_sample` field).
     pub fn qwen4_lane_device_sample_enabled(&self) -> bool {
-        self.qwen4_lane_device_sample && self.arch == "gfx1201"
+        self.qwen4_lane_device_sample && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// Fused multi-lane fn-lanes GDN decode Core: the
@@ -2122,19 +2122,19 @@ impl FeatureFlags {
     /// projection's rotation its epilogue. Exact gfx1201 only, and it needs
     /// [`Self::qwen4_gdn_lanes_enabled`] too.
     pub fn qwen4_gdn_lanes_fuse_enabled(&self) -> bool {
-        self.qwen4_gdn_lanes_fuse && self.qwen4_gdn_lanes_enabled() && self.arch == "gfx1201"
+        self.qwen4_gdn_lanes_fuse && self.qwen4_gdn_lanes_enabled() && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// Multi-lane fn-lanes QSA decode core (`HIPFIRE_QWEN4_QSA_LANES`). Exact
     /// gfx1151 and gfx1201 (default on, `=0` kills it); exact gfx942 on by arch (no env var read).
     pub fn qwen4_qsa_lanes_enabled(&self) -> bool {
-        self.qwen4_qsa_lanes && matches!(self.arch.as_str(), "gfx1151" | "gfx1201" | "gfx942")
+        self.qwen4_qsa_lanes && matches!(self.arch.as_str(), "gfx1151" | "gfx1201" | "gfx1200" | "gfx942")
     }
 
     /// Exact gfx1100 / gfx1151 / gfx1201. gfx1100 receipt: Kaden on #1130,
     /// byte-identical output at +0.9 % decode (accepted under the 2 % floor, D2).
     pub fn qwen4_moe_down_r4_enabled(&self) -> bool {
-        self.qwen4_moe_down_r4 && matches!(self.arch.as_str(), "gfx1100" | "gfx1151" | "gfx1201")
+        self.qwen4_moe_down_r4 && matches!(self.arch.as_str(), "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200")
     }
 
     pub fn qwen4_shared_down_fuse_enabled(&self) -> bool {
@@ -2142,14 +2142,14 @@ impl FeatureFlags {
     }
 
     pub fn qwen4_router_fast_enabled(&self) -> bool {
-        self.qwen4_router_fast && matches!(self.arch.as_str(), "gfx1151" | "gfx1201")
+        self.qwen4_router_fast && matches!(self.arch.as_str(), "gfx1151" | "gfx1201" | "gfx1200")
     }
 
     /// Serial thread-0 prefix walk in the Qwen4 top-10 scatter
     /// (`HIPFIRE_QWEN4_MOE_SCATTER_SCAN=0` on exact gfx1201): launches the
     /// `moe_scatter_fused_top10_serial` module instead of the scanning default.
     pub fn qwen4_moe_scatter_serial_walk(&self) -> bool {
-        !self.qwen4_moe_scatter_scan && self.arch == "gfx1201"
+        !self.qwen4_moe_scatter_scan && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// gfx942 stock-FP8 MoE glue folds (`HIPFIRE_QWEN4_G942_FOLD_MOE`): exact gfx942 only,
@@ -2171,24 +2171,24 @@ impl FeatureFlags {
 
     /// Output-tiled decode BF16 rows GEMVs. Exact gfx1201 only.
     pub fn qwen4_bf16_rows_otile_enabled(&self) -> bool {
-        self.arch == "gfx1201"
+        matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// One-launch all-rows BF16 router / shared-expert GEMVs at 9..=64 rows. Exact gfx1201 only.
     pub fn qwen4_bf16_allrows_enabled(&self) -> bool {
-        self.arch == "gfx1201"
+        matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// One-launch all-rows HC k4 projection at 9..=64 rows. Exact gfx1201 only.
     pub fn qwen4_hc_k4_allrows_enabled(&self) -> bool {
-        self.arch == "gfx1201"
+        matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// lane WMMA route for the Qwen4 HC down / HC up / dense BF16 rows projections at
     /// 16..=`WIDE_VERIFY_MAX_ROWS` rows.
     /// Exact gfx1201 only. Outputs are not bitwise the SIMT route's (f32 summation order).
     pub fn qwen4_lane_wmma_enabled(&self) -> bool {
-        self.arch == "gfx1201"
+        matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// The lane WMMA prefill floor of an EP prefill WAVE: [`QWEN4_PREFILL_LWMMA_WAVE_FLOOR_ROWS`]
@@ -2206,32 +2206,32 @@ impl FeatureFlags {
     /// One-launch MTP fc_hidden projection over all `lanes * hc` branch rows. Exact gfx1201 only.
     /// Bitwise the eight-row-chunk launches' outputs.
     pub fn qwen4_mtp_fc_one_launch_enabled(&self) -> bool {
-        self.arch == "gfx1201"
+        matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// Lane-wide PLE projection. Exact gfx1151 and gfx1201 (the row-exact BF16 GEMV) and exact
     /// gfx942 (the BF16 MFMA trunk route, whose every output row is independent of the row count).
     pub fn qwen4_lane_ple_project_enabled(&self) -> bool {
-        matches!(self.arch.as_str(), "gfx1151" | "gfx1201" | "gfx942")
+        matches!(self.arch.as_str(), "gfx1151" | "gfx1201" | "gfx1200" | "gfx942")
     }
 
     /// E4M3 HC mixer sidecar. Exact gfx1201 only: the PeaceMaker `hc8_wmma_pm_gfx1201` module
     /// has no other target.
     pub fn qwen4_hc8_enabled(&self) -> bool {
-        self.arch == "gfx1201"
+        matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     /// Decode HC read norm + paired write k4 gate GEMV in one launch. Exact gfx1201 at any stream
     /// width; exact gfx1151 only at the Qwen4 35B width (`hidden == 2048`), so the 2560-wide
     /// Flash-Next route on gfx1151 is unchanged.
     pub fn qwen4_hc_pair_decode_enabled(&self, hidden: usize) -> bool {
-        self.arch == "gfx1201" || (self.arch == "gfx1151" && hidden == 2048)
+        matches!(self.arch.as_str(), "gfx1201" | "gfx1200") || (self.arch == "gfx1151" && hidden == 2048)
     }
 
     /// Wide-verify HC read hands its paired write the gates from its own norm. Exact gfx1201 at
     /// any stream width; exact gfx1151 only at `hidden == 2048`.
     pub fn qwen4_hc_pair_allrows_enabled(&self, hidden: usize) -> bool {
-        self.arch == "gfx1201" || (self.arch == "gfx1151" && hidden == 2048)
+        matches!(self.arch.as_str(), "gfx1201" | "gfx1200") || (self.arch == "gfx1151" && hidden == 2048)
     }
 
     /// The fused PLE gate/norm/conv/stream-add tail on BF16 HC streams
@@ -2239,7 +2239,7 @@ impl FeatureFlags {
     /// receipt: Kaden on #1130, byte-identical output at +0.8 % decode
     /// (accepted under the 2 % floor, D2).
     pub fn qwen4_ple_fuse_enabled(&self) -> bool {
-        self.qwen4_ple_fuse && matches!(self.arch.as_str(), "gfx1100" | "gfx1151" | "gfx1201")
+        self.qwen4_ple_fuse && matches!(self.arch.as_str(), "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200")
     }
     /// Producer-emitted IU4 sidecar route on gfx1100/gfx1151 + IU4 opt-in.
     /// When live (and eager + batch/K admission), RMSNorm/FWHT and
@@ -2252,25 +2252,25 @@ impl FeatureFlags {
     /// the shared `block_i4_128` recipe, so output is bit-identical to the
     /// standalone `quantize_int4_mmq_ds128` chain on the same f32 row.
     pub fn gfx12_silu_quant_fused_enabled(&self) -> bool {
-        self.gfx12_silu_quant_fused && self.arch == "gfx1201"
+        self.gfx12_silu_quant_fused && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
     /// True only on exact gfx1201 with the opt-in set. The `_gfx12`
     /// RMSNorm/rotate/gated-norm producers emit the shared `block_i4_128`
     /// recipe, so output is bit-identical to the standalone
     /// `quantize_int4_mmq_ds128` chain on the same f32 row.
     pub fn gfx12_producer_quant_fused_enabled(&self) -> bool {
-        self.gfx12_producer_quant_fused && self.arch == "gfx1201"
+        self.gfx12_producer_quant_fused && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
     /// True only on exact gfx1201: the
     /// slices-2/4 producers launch their bit-identical `_v2` twins.
     pub fn g12_norm_enabled(&self) -> bool {
-        self.g12_norm && self.arch == "gfx1201"
+        self.g12_norm && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
     /// True only on exact gfx1201 or exact gfx1151: the decode RMSNorm+FWHT,
     /// final RMSNorm and RoPE launch their
     /// bit-identical multi-workgroup twins.
     pub fn g12_dec_norm_enabled(&self) -> bool {
-        self.g12_dec_norm && matches!(self.arch.as_str(), "gfx1201" | "gfx1151")
+        self.g12_dec_norm && matches!(self.arch.as_str(), "gfx1201" | "gfx1200" | "gfx1151")
     }
     /// True only on exact gfx1100: the
     /// decode RMSNorm+FWHT and final RMSNorm launch their bit-identical
@@ -2286,7 +2286,7 @@ impl FeatureFlags {
     }
     pub fn mq4v2_gateup_k5120_enabled(&self, gate_m: usize, up_m: usize, k: usize) -> bool {
         ((self.arch == "gfx1100" && self.mq4v2_gateup_k5120)
-            || (self.arch == "gfx1201" && self.gfx12_mq4v2_gateup_k5120))
+            || (matches!(self.arch.as_str(), "gfx1201" | "gfx1200") && self.gfx12_mq4v2_gateup_k5120))
             && (gate_m, up_m, k) == (17408, 17408, 5120)
     }
     /// True only on gfx1100/gfx1151 with the opt-in set. The `_gfx11`
@@ -2300,7 +2300,7 @@ impl FeatureFlags {
     /// RMSNorm/rotate producers emit byte-identical standalone-pack outputs,
     /// so the fused route is exact on finite rows.
     pub fn gfx12_fp8_stream_enabled(&self) -> bool {
-        self.gfx12_fp8_stream && self.arch == "gfx1201"
+        self.gfx12_fp8_stream && matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
     }
 
     pub fn hfq3_mmq_layer_gate_pass(&self) -> bool {
@@ -2894,7 +2894,7 @@ mod tests {
                     let flags = FeatureFlags::from_process_config(arch, &config);
                     assert_eq!(
                         flags.mq4v2_gateup_k5120_enabled(17408, 17408, 5120),
-                        arch == "gfx1100" || (arch == "gfx1201" && enabled)
+                        arch == "gfx1100" || (matches!(arch, "gfx1201" | "gfx1200") && enabled)
                     );
                     for shape in [
                         (17408, 17408, 2816),
@@ -2939,7 +2939,7 @@ mod tests {
             };
             assert_eq!(
                 flags(None).gfx12_gate_up_tile_loop_enabled(),
-                arch == "gfx1201",
+                matches!(arch, "gfx1201" | "gfx1200"),
                 "{arch}: unset"
             );
             assert!(
@@ -2948,7 +2948,7 @@ mod tests {
             );
             assert_eq!(
                 flags(Some("1")).gfx12_gate_up_tile_loop_enabled(),
-                arch == "gfx1201",
+                matches!(arch, "gfx1201" | "gfx1200"),
                 "{arch}: 1"
             );
         }
@@ -3134,7 +3134,7 @@ mod tests {
             );
             assert_eq!(
                 only("HIPFIRE_A8_PREFILL").a8_prefill_enabled(),
-                arch == "gfx1201"
+                matches!(arch, "gfx1201" | "gfx1200")
             );
         }
         let mut layer = ConfigLayer::default();
@@ -3224,7 +3224,7 @@ mod tests {
 
     #[test]
     fn widened_pbs_grow_only_is_discrete_gfx1100_and_gfx1201_unless_off() {
-        for arch in ["gfx1100", "gfx1201"] {
+        for arch in ["gfx1100", "gfx1201", "gfx1200"] {
             let on = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert!(on.widened_pbs_grow_only_enabled(false), "{arch}");
             assert!(!on.widened_pbs_grow_only_enabled(true), "{arch} UMA");
@@ -3234,7 +3234,7 @@ mod tests {
             });
             assert!(!off.widened_pbs_grow_only_enabled(false), "{arch} off");
         }
-        for arch in ["gfx1151", "gfx1200", "gfx942", "unknown"] {
+        for arch in ["gfx1151", "gfx942", "unknown"] {
             let flags = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert!(!flags.widened_pbs_grow_only_enabled(false), "{arch}");
         }
@@ -3313,10 +3313,10 @@ mod tests {
             "gfx906", "gfx1030", "gfx1100", "gfx1150", "gfx1151", "gfx1200", "gfx1201",
         ] {
             let halo = arch == "gfx1151";
-            let exact = matches!(arch, "gfx1151" | "gfx1201");
+            let exact = matches!(arch, "gfx1151" | "gfx1201" | "gfx1200");
             let default_level = match arch {
                 "gfx1151" => 3,
-                "gfx1201" => 1,
+                "gfx1201" | "gfx1200" => 1,
                 _ => 0,
             };
             let unset = FeatureFlags::from_lookup(arch, |_| Err(()));
@@ -3365,7 +3365,7 @@ mod tests {
         for arch in [
             "gfx906", "gfx1030", "gfx1100", "gfx1150", "gfx1151", "gfx1200", "gfx1201",
         ] {
-            let (halo, rdna4) = (arch == "gfx1151", arch == "gfx1201");
+            let (halo, rdna4) = (arch == "gfx1151", matches!(arch, "gfx1201" | "gfx1200"));
             let unset = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(unset.qwen4_hc_row_fold_enabled(), halo, "{arch}");
             assert_eq!(
@@ -3433,7 +3433,7 @@ mod tests {
         for arch in [
             "gfx906", "gfx1100", "gfx1150", "gfx1151", "gfx1200", "gfx1201",
         ] {
-            let exact = matches!(arch, "gfx1100" | "gfx1151" | "gfx1201");
+            let exact = matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200");
             assert_eq!(
                 FeatureFlags::from_lookup(arch, |_| Err(())).qwen4_ple_fuse_enabled(),
                 exact,
@@ -3463,7 +3463,7 @@ mod tests {
         for arch in [
             "gfx906", "gfx1100", "gfx1150", "gfx1151", "gfx1200", "gfx1201",
         ] {
-            let exact = matches!(arch, "gfx1100" | "gfx1151" | "gfx1201");
+            let exact = matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200");
             assert_eq!(
                 FeatureFlags::from_lookup(arch, |_| Err(())).qwen4_moe_down_r4_enabled(),
                 exact,
@@ -3493,7 +3493,7 @@ mod tests {
         };
         const ENV: &str = "HIPFIRE_QWEN4_EP_PMASK_IMPLICIT_ZERO";
         for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx1201", "gfx942"] {
-            let exact = arch == "gfx1201";
+            let exact = matches!(arch, "gfx1201" | "gfx1200");
             let unset = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(
                 unset.qwen4_ep_pmask_implicit_zero_enabled(),
@@ -3530,7 +3530,7 @@ mod tests {
             }
         };
         for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx1201", "gfx942"] {
-            let exact = arch == "gfx1201";
+            let exact = matches!(arch, "gfx1201" | "gfx1200");
             let unset = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(unset.qwen4_ffn_clear_absorb_enabled(), exact, "{arch}");
             let killed = FeatureFlags::from_lookup(arch, with("0"));
@@ -3553,7 +3553,7 @@ mod tests {
             }
         };
         for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx1201", "gfx942"] {
-            let exact = arch == "gfx1201";
+            let exact = matches!(arch, "gfx1201" | "gfx1200");
             let unset = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(unset.qwen4_ffn_clear_absorb_rows_enabled(), exact, "{arch}");
             let off = FeatureFlags::from_lookup(arch, with("0"));
@@ -3577,7 +3577,7 @@ mod tests {
             }
         };
         for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx1201", "gfx942"] {
-            let exact = arch == "gfx1201";
+            let exact = matches!(arch, "gfx1201" | "gfx1200");
             let unset = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(
                 unset.qwen4_moe_combine_inline_order_enabled(),
@@ -3604,7 +3604,7 @@ mod tests {
             }
         };
         for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx1201", "gfx942"] {
-            let exact = matches!(arch, "gfx1201" | "gfx942");
+            let exact = matches!(arch, "gfx1201" | "gfx1200" | "gfx942");
             let unset = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(unset.qwen4_draft_glue_fold_enabled(), exact, "{arch}");
             let off = FeatureFlags::from_lookup(arch, with("0"));
@@ -3627,7 +3627,7 @@ mod tests {
             }
         };
         for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx1201", "gfx942"] {
-            let exact = arch == "gfx1201";
+            let exact = matches!(arch, "gfx1201" | "gfx1200");
             let unset = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(unset.qwen4_draft_topk8_rows_enabled(), exact, "{arch}");
             let off = FeatureFlags::from_lookup(arch, with("0"));
@@ -3650,7 +3650,7 @@ mod tests {
             }
         };
         for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx1201", "gfx942"] {
-            let exact = arch == "gfx1201";
+            let exact = matches!(arch, "gfx1201" | "gfx1200");
             let unset = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(unset.qwen4_lane_prepare_async_enabled(), exact, "{arch}");
             let off = FeatureFlags::from_lookup(arch, with("0"));
@@ -3673,7 +3673,7 @@ mod tests {
             }
         };
         for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx1201", "gfx942"] {
-            let exact = arch == "gfx1201";
+            let exact = matches!(arch, "gfx1201" | "gfx1200");
             let unset = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(unset.qwen4_lane_commit_fill_enabled(), exact, "{arch}");
             let off = FeatureFlags::from_lookup(arch, with("0"));
@@ -3705,7 +3705,7 @@ mod tests {
             "gfx906", "gfx942", "gfx1100", "gfx1150", "gfx1151", "gfx1200", "gfx1201",
         ] {
             let flags = FeatureFlags::from_lookup(arch, |_| Err(()));
-            let on = matches!(arch, "gfx1201" | "gfx942");
+            let on = matches!(arch, "gfx1201" | "gfx1200" | "gfx942");
             assert_eq!(flags.qwen4_lane_hc_allrows_enabled(), on, "{arch}");
             assert_eq!(flags.qwen4_lane_allrows_enabled(), on, "{arch}");
             assert_eq!(flags.qwen4_lane_allrows_moe_enabled(), on, "{arch}");
@@ -3738,7 +3738,7 @@ mod tests {
             assert!(!FeatureFlags::from_lookup(arch, with("0")).qwen4_lane_allrows_exact_enabled());
             assert_eq!(
                 FeatureFlags::from_lookup(arch, with("1")).qwen4_lane_allrows_exact_enabled(),
-                arch == "gfx1201",
+                matches!(arch, "gfx1201" | "gfx1200"),
                 "{arch}"
             );
         }
@@ -3753,7 +3753,7 @@ mod tests {
         ] {
             assert_eq!(
                 FeatureFlags::from_lookup(arch, |_| Err(())).qwen4_lane_pinned_logits_enabled(),
-                arch == "gfx1201",
+                matches!(arch, "gfx1201" | "gfx1200"),
                 "{arch}"
             );
         }
@@ -3767,7 +3767,7 @@ mod tests {
         ] {
             assert_eq!(
                 FeatureFlags::from_lookup(arch, |_| Err(())).qwen4_lane_device_sample_enabled(),
-                arch == "gfx1201",
+                matches!(arch, "gfx1201" | "gfx1200"),
                 "{arch}"
             );
         }
@@ -3801,7 +3801,7 @@ mod tests {
         for arch in [
             "gfx906", "gfx1100", "gfx1150", "gfx1151", "gfx1200", "gfx1201",
         ] {
-            let exact = matches!(arch, "gfx1151" | "gfx1201");
+            let exact = matches!(arch, "gfx1151" | "gfx1201" | "gfx1200");
             let unset = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(unset.qwen4_router_fast_enabled(), exact, "{arch}");
             let off = FeatureFlags::from_lookup(arch, |n| {
@@ -3838,14 +3838,14 @@ mod tests {
             };
             assert_eq!(
                 with(None).qwen4_moe_scatter_scan,
-                arch == "gfx1201",
+                matches!(arch, "gfx1201" | "gfx1200"),
                 "{arch}"
             );
             assert!(!with(None).qwen4_moe_scatter_serial_walk(), "{arch}");
             assert!(!with(Some("1")).qwen4_moe_scatter_serial_walk(), "{arch}");
             assert_eq!(
                 with(Some("0")).qwen4_moe_scatter_serial_walk(),
-                arch == "gfx1201",
+                matches!(arch, "gfx1201" | "gfx1200"),
                 "{arch}"
             );
         }
@@ -3888,7 +3888,7 @@ mod tests {
             let flags = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(
                 flags.qwen4_bf16_rows_otile_enabled(),
-                arch == "gfx1201",
+                matches!(arch, "gfx1201" | "gfx1200"),
                 "{arch}"
             );
         }
@@ -3903,7 +3903,7 @@ mod tests {
             let flags = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(
                 flags.qwen4_bf16_allrows_enabled(),
-                arch == "gfx1201",
+                matches!(arch, "gfx1201" | "gfx1200"),
                 "{arch}"
             );
         }
@@ -3918,7 +3918,7 @@ mod tests {
             let flags = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(
                 flags.qwen4_hc_k4_allrows_enabled(),
-                arch == "gfx1201",
+                matches!(arch, "gfx1201" | "gfx1200"),
                 "{arch}"
             );
         }
@@ -3931,7 +3931,7 @@ mod tests {
             "gfx906", "gfx1100", "gfx1150", "gfx1151", "gfx1200", "gfx1201",
         ] {
             let flags = FeatureFlags::from_lookup(arch, |_| Err(()));
-            assert_eq!(flags.qwen4_lane_wmma_enabled(), arch == "gfx1201", "{arch}");
+            assert_eq!(flags.qwen4_lane_wmma_enabled(), matches!(arch, "gfx1201" | "gfx1200"), "{arch}");
         }
     }
 
@@ -3945,12 +3945,12 @@ mod tests {
             let unset = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(
                 unset.qwen4_mtp_fc_one_launch_enabled(),
-                arch == "gfx1201",
+                matches!(arch, "gfx1201" | "gfx1200"),
                 "{arch}: fc"
             );
             assert_eq!(
                 unset.qwen4_lane_ple_project_enabled(),
-                matches!(arch, "gfx1151" | "gfx1201"),
+                matches!(arch, "gfx1151" | "gfx1201" | "gfx1200"),
                 "{arch}: unset"
             );
         }
@@ -3966,7 +3966,7 @@ mod tests {
             "gfx906", "gfx1100", "gfx1150", "gfx1151", "gfx1200", "gfx1201",
         ] {
             let flags = FeatureFlags::from_lookup(arch, |_| Err(()));
-            assert_eq!(flags.qwen4_hc8_enabled(), arch == "gfx1201", "{arch}");
+            assert_eq!(flags.qwen4_hc8_enabled(), matches!(arch, "gfx1201" | "gfx1200"), "{arch}");
         }
     }
 
@@ -3981,7 +3981,7 @@ mod tests {
             for hidden in [2048, 2560] {
                 assert_eq!(
                     unset.qwen4_hc_pair_decode_enabled(hidden),
-                    arch == "gfx1201" || (arch == "gfx1151" && hidden == 2048),
+                    matches!(arch, "gfx1201" | "gfx1200") || (arch == "gfx1151" && hidden == 2048),
                     "{arch}/{hidden}: unset"
                 );
             }
@@ -3999,7 +3999,7 @@ mod tests {
             for hidden in [2048, 2560] {
                 assert_eq!(
                     unset.qwen4_hc_pair_allrows_enabled(hidden),
-                    arch == "gfx1201" || (arch == "gfx1151" && hidden == 2048),
+                    matches!(arch, "gfx1201" | "gfx1200") || (arch == "gfx1151" && hidden == 2048),
                     "{arch}/{hidden}: unset"
                 );
             }
@@ -4013,7 +4013,7 @@ mod tests {
             "gfx906", "gfx1100", "gfx1150", "gfx1151", "gfx1200", "gfx1201",
         ] {
             let flags = FeatureFlags::from_lookup(arch, |_| Err(()));
-            assert_eq!(flags.qwen4_mq6_r8_pk_enabled(), arch == "gfx1201", "{arch}");
+            assert_eq!(flags.qwen4_mq6_r8_pk_enabled(), matches!(arch, "gfx1201" | "gfx1200"), "{arch}");
         }
         // The split kill switch also removes the pk route.
         let no_split = FeatureFlags::from_lookup("gfx1201", |n| {
@@ -4119,7 +4119,7 @@ mod tests {
             "gfx906", "gfx942", "gfx1030", "gfx1100", "gfx1101", "gfx1150", "gfx1151", "gfx1152",
             "gfx1200", "gfx1201",
         ] {
-            let exact = arch == "gfx1201";
+            let exact = matches!(arch, "gfx1201" | "gfx1200");
             let unset = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(unset.qwen4_gdn_i8_fuse_enabled(), exact, "{arch}: unset");
             let zero = FeatureFlags::from_lookup(arch, with("0"));
@@ -4147,7 +4147,7 @@ mod tests {
             "gfx906", "gfx942", "gfx1030", "gfx1100", "gfx1101", "gfx1150", "gfx1151", "gfx1152",
             "gfx1200", "gfx1201",
         ] {
-            let exact = matches!(arch, "gfx1201" | "gfx1151");
+            let exact = matches!(arch, "gfx1201" | "gfx1200" | "gfx1151");
             let unset = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(unset.qwen4_hc_up_v2_enabled(), exact, "{arch}: unset");
             let zero = FeatureFlags::from_lookup(arch, with("0"));
@@ -4168,7 +4168,7 @@ mod tests {
             let flags = FeatureFlags::from_lookup(arch, |_| Err(()));
             assert_eq!(
                 flags.qwen4_gdn_chain_fuse_enabled(),
-                arch == "gfx1201",
+                matches!(arch, "gfx1201" | "gfx1200"),
                 "{arch}"
             );
         }
@@ -4447,7 +4447,7 @@ mod tests {
         let gfx1201 = FeatureFlags::from_process_config("gfx1201", &process);
         assert!(gfx1201.gfx12_mq4v2_fp8_v2);
         assert!(gfx1201.gfx12_gdn_pre_fused);
-        for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx942"] {
+        for arch in ["gfx1100", "gfx1151", "gfx942"] {
             let flags = FeatureFlags::from_process_config(arch, &process);
             assert!(!flags.gfx12_mq4v2_fp8_v2, "arch={arch}");
             assert!(!flags.gfx12_gdn_pre_fused, "arch={arch}");
@@ -4486,7 +4486,7 @@ mod tests {
             assert!(!flags.gfx12_fa2_prefill, "arch={arch}");
             assert!(flags.gfx11_fa2_prefill, "arch={arch}");
         }
-        for arch in ["gfx1101", "gfx1102", "gfx1150", "gfx1200", "gfx942"] {
+        for arch in ["gfx1101", "gfx1102", "gfx1150", "gfx942"] {
             let flags = FeatureFlags::from_process_config(arch, &process);
             assert!(!flags.gfx12_fa2_prefill, "arch={arch}");
             assert!(!flags.gfx11_fa2_prefill, "arch={arch}");
@@ -4527,11 +4527,12 @@ mod tests {
                 unset.fa_prefill_pm,
                 qualified(arch, PrefillRoute::FaPrefillPm)
             );
-            assert_eq!(unset.fa_prefill_pm, arch == "gfx1201");
+            let rdna4 = matches!(arch, "gfx1201" | "gfx1200");
+            assert_eq!(unset.fa_prefill_pm, rdna4);
             assert!(!FeatureFlags::for_test(arch).fa_prefill_pm);
             assert_eq!(
                 unset.fa_prefill_pm_fp8_kv,
-                arch == "gfx1201",
+                rdna4,
                 "{arch}: fp8 default"
             );
             assert!(!FeatureFlags::for_test(arch).fa_prefill_pm_fp8_kv);
@@ -4557,7 +4558,11 @@ mod tests {
             "gfx1201", "gfx1200", "gfx1151", "gfx1100", "gfx1030", "unknown",
         ] {
             let unset = FeatureFlags::from_lookup(arch, |_| Err(()));
-            assert_eq!(unset.gdn_moe_chunk_scan, arch == "gfx1201", "{arch}");
+            assert_eq!(
+                unset.gdn_moe_chunk_scan,
+                matches!(arch, "gfx1201" | "gfx1200"),
+                "{arch}"
+            );
             for (raw, want) in [("1", true), ("true", true), ("0", false), ("false", false)] {
                 let flags = FeatureFlags::from_lookup(arch, |name| {
                     if name == "HIPFIRE_GDN_MOE_CHUNK_SCAN" {
@@ -4582,11 +4587,12 @@ mod tests {
                 unset.fa_prefill_pm_qprep,
                 qualified(arch, PrefillRoute::FaPrefillPmQprep)
             );
-            assert_eq!(unset.fa_prefill_pm_qprep, arch == "gfx1201");
+            let rdna4 = matches!(arch, "gfx1201" | "gfx1200");
+            assert_eq!(unset.fa_prefill_pm_qprep, rdna4);
             assert!(!FeatureFlags::for_test(arch).fa_prefill_pm_qprep);
             assert_eq!(
                 unset.fa_prefill_pm_qprep_fp8_kv,
-                arch == "gfx1201",
+                rdna4,
                 "{arch}: fp8 default"
             );
             assert!(!FeatureFlags::for_test(arch).fa_prefill_pm_qprep_fp8_kv);
@@ -4623,7 +4629,7 @@ mod tests {
         for arch in [
             "gfx1201", "gfx1200", "gfx1151", "gfx1100", "gfx942", "unknown",
         ] {
-            let gfx1201 = arch == "gfx1201";
+            let gfx1201 = matches!(arch, "gfx1201" | "gfx1200");
             // Both unset: each resolves to its own qualification (on only on exact gfx1201),
             // so the pair is admitted by default exactly there.
             let unset = with(arch, None, None);
@@ -4738,7 +4744,7 @@ mod tests {
         assert!(gfx1201.gfx12_silu_quant_fused);
         assert!(gfx1201.gfx12_silu_quant_fused_enabled());
         for arch in [
-            "gfx1100", "gfx1151", "gfx1101", "gfx1102", "gfx1150", "gfx1200", "gfx942",
+            "gfx1100", "gfx1151", "gfx1101", "gfx1102", "gfx1150", "gfx942",
         ] {
             let flags = FeatureFlags::from_process_config(arch, &process);
             assert!(!flags.gfx12_silu_quant_fused, "arch={arch}");
@@ -4760,7 +4766,7 @@ mod tests {
         assert!(gfx1201.gfx12_producer_quant_fused);
         assert!(gfx1201.gfx12_producer_quant_fused_enabled());
         for arch in [
-            "gfx1100", "gfx1151", "gfx1101", "gfx1102", "gfx1150", "gfx1200", "gfx942",
+            "gfx1100", "gfx1151", "gfx1101", "gfx1102", "gfx1150", "gfx942",
         ] {
             let flags = FeatureFlags::from_process_config(arch, &process);
             assert!(!flags.gfx12_producer_quant_fused, "arch={arch}");
@@ -4804,7 +4810,7 @@ mod tests {
         let process = ProcessConfig::from_resolved(&resolved).unwrap();
         let on = FeatureFlags::from_process_config("gfx1201", &process);
         assert!(on.gfx12_fp8_stream && on.gfx12_fp8_stream_enabled());
-        for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx942"] {
+        for arch in ["gfx1100", "gfx1151", "gfx942"] {
             let flags = FeatureFlags::from_process_config(arch, &process);
             assert!(!flags.gfx12_fp8_stream, "arch={arch}");
             assert!(!flags.gfx12_fp8_stream_enabled(), "arch={arch}");
@@ -4837,7 +4843,7 @@ mod tests {
         // Unset and `auto`: on for exact gfx1201 only.
         for raw in [None, Some("auto")] {
             assert!(flags_for("gfx1201", raw).unwrap().pm_decode, "{raw:?}");
-            for arch in ["gfx1200", "gfx12", "gfx1151", "gfx1100", "gfx942"] {
+            for arch in ["gfx12", "gfx1151", "gfx1100", "gfx942"] {
                 assert!(!flags_for(arch, raw).unwrap().pm_decode, "{arch} {raw:?}");
             }
         }
@@ -5005,7 +5011,7 @@ mod tests {
         assert!(!gfx1151.gemma4_q8_fused_prefill);
         assert!(!gfx1151.gemma4_ple_batched_prefill);
 
-        for arch in ["gfx1101", "gfx1102", "gfx1200"] {
+        for arch in ["gfx1101", "gfx1102"] {
             let flags = FeatureFlags::from_process_config(arch, &process);
             assert!(!flags.gemma4_batched_embedding_prefill, "arch={arch}");
             assert!(!flags.gemma4_ple_branch_batched_prefill, "arch={arch}");
@@ -5166,7 +5172,7 @@ mod tests {
             ("gfx1201", true, true, false),
             ("gfx1100", false, false, false),
             ("gfx942", true, true, true),
-            ("gfx1200", false, false, false),
+            ("gfx1200", true, true, false),
             ("gfx1201:xnack-", false, false, false),
         ] {
             assert_eq!(

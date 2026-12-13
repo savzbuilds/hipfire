@@ -12849,7 +12849,7 @@ pub fn qsa_gathered_wmma_enabled(gpu: &Gpu, format: QsaKvFormat) -> bool {
     gpu.flags.qwen4_qsa_wmma_gather
         && match format {
             QsaKvFormat::F32 => gpu.arch_caps.is_gfx1151(),
-            QsaKvFormat::Fp8 => gpu.arch_caps.is_gfx1201(),
+            QsaKvFormat::Fp8 => gpu.arch_caps.is_gfx1201() || gpu.arch_caps.is_gfx1200(),
             QsaKvFormat::Q8 => gpu.arch_caps.is_gfx1151(),
             QsaKvFormat::Fp8Fnuz => false,
         }
@@ -13069,6 +13069,18 @@ fn qsa_gathered_wmma_launch_with(
                 GFX1201,
                 INDEXED_ATTENTION_GATHERED_WMMA_GFX1201_SRC,
                 "indexed_attention_gathered_wmma_f16_gfx1201",
+            ),
+        ),
+        (QsaKvFormat::Fp8, true) if gpu.arch == "gfx1200" => (
+            built(
+                "qsa_gather_pm_gfx1200",
+                crate::kernels::QSA_GATHER_PM_GFX1200,
+                "indexed_attention_kv_f16vb_fp8_pm_gfx1200",
+            ),
+            built(
+                "qsa_gather_pm_gfx1200",
+                crate::kernels::QSA_GATHER_PM_GFX1200,
+                "indexed_attention_gathered_wmma_f16_pm_gfx1200",
             ),
         ),
         (QsaKvFormat::Fp8, true) => (

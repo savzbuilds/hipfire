@@ -152,7 +152,7 @@ enum DownA8Request {
 /// `1` is [`DownA8Request::Explicit`], `0` is [`DownA8Request::Off`] (the kill switch), and unset is
 /// [`DownA8Request::EpDefault`] on a rank that attached EP (`ep_default`), else off.
 fn down_a8_request(arch: &str, flag: Option<bool>, ep_default: bool) -> DownA8Request {
-    if arch != "gfx1201" {
+    if !matches!(arch, "gfx1201" | "gfx1200") {
         return DownA8Request::Off;
     }
     match flag {
@@ -204,7 +204,7 @@ fn down_a8_admits(g: DownA8Gate<'_>) -> bool {
         && !g.recording
         && !g.capture
         && !g.row_exact_scope
-        && g.arch == "gfx1201"
+        && matches!(g.arch, "gfx1201" | "gfx1200")
         && g.k == DOWN_K
         && g.m > 0
         && g.m.is_multiple_of(32)
@@ -802,7 +802,9 @@ mod tests {
             down_a8_request("gfx1201", Some(true), true),
             DownA8Request::Explicit
         );
-        for arch in ["gfx1151", "gfx1100", "gfx1200", "gfx942", ""] {
+        assert!(down_a8_requested("gfx1200", None, true));
+        assert!(down_a8_requested("gfx1200", Some(true), true));
+        for arch in ["gfx1151", "gfx1100", "gfx942", ""] {
             assert!(!down_a8_requested(arch, None, true), "{arch}");
             assert!(!down_a8_requested(arch, Some(true), true), "{arch}");
         }

@@ -21,6 +21,18 @@ use hip_bridge::{HipError, HipResult};
 use std::sync::LazyLock;
 
 pub const MODULE: &str = "hc8_wmma_pm_gfx1201";
+pub const MODULE_GFX1200: &str = "hc8_wmma_pm_gfx1200";
+pub const IMAGE_GFX1200: &[u8] = include_bytes!("../../../kernels/hc8_wmma_pm_gfx1200.hxaco");
+pub const IMAGE_GFX1200_SHA256: &str =
+    "9bff58f8c6bd94e9cf0f2a19304951ca3ef095d8a3f62bbcfe5d294f015f7913";
+
+pub fn object_for_arch(arch: &str) -> (&'static str, &'static [u8]) {
+    if arch == "gfx1200" {
+        (MODULE_GFX1200, IMAGE_GFX1200)
+    } else {
+        (MODULE, IMAGE)
+    }
+}
 pub const IMAGE: &[u8] = include_bytes!("../../../kernels/hc8_wmma_pm_gfx1201.hxaco");
 pub const IMAGE_SHA256: &str = include_str!("../../../kernels/hc8_wmma_pm_gfx1201.hxaco.sha256");
 pub const KERNARG_BYTES: usize = 48;
@@ -338,9 +350,28 @@ static IMAGE_VERIFIED: LazyLock<Result<(), String>> = LazyLock::new(|| {
     Ok(())
 });
 
+static IMAGE_VERIFIED_GFX1200: LazyLock<Result<(), String>> = LazyLock::new(|| {
+    use sha2::{Digest, Sha256};
+    let actual = format!("{:x}", Sha256::digest(IMAGE_GFX1200));
+    if actual != IMAGE_GFX1200_SHA256 {
+        return Err(format!(
+            "hc8 gfx1200 object SHA256 {actual} differs from pinned {IMAGE_GFX1200_SHA256}"
+        ));
+    }
+    Ok(())
+});
+
 /// The pinned-SHA256 check of the embedded image, shared with `crate::hc8_weight`'s dequant entries.
 pub(crate) fn verify_image() -> Result<(), String> {
     IMAGE_VERIFIED.clone()
+}
+
+pub(crate) fn verify_image_for_arch(arch: &str) -> Result<(), String> {
+    if arch == "gfx1200" {
+        IMAGE_VERIFIED_GFX1200.clone()
+    } else {
+        IMAGE_VERIFIED.clone()
+    }
 }
 
 /// Entry name for `fmt`, geometry, column tiles and epilogue.
@@ -367,8 +398,8 @@ pub fn hc8_gemm(
     act: Option<f32>,
     geom: Hc8Geom,
 ) -> HipResult<String> {
-    if gpu.arch != "gfx1201" {
-        return Err(err("requires exact gfx1201; no HIP fallback"));
+    if !matches!(gpu.arch.as_str(), "gfx1201" | "gfx1200") {
+        return Err(err("requires gfx1201/gfx1200; no HIP fallback"));
     }
     if !GEOMS.contains(&geom) {
         return Err(err(format!("geometry {geom:?} is not exported")));
@@ -394,11 +425,12 @@ pub fn hc8_gemm(
     if w.q.buf.size() < m * k || w.s.buf.size() < m * 4 {
         return Err(err("weight tensors smaller than [m, k]"));
     }
-    IMAGE_VERIFIED.clone().map_err(err)?;
+    verify_image_for_arch(&gpu.arch).map_err(err)?;
     let nt = rows.div_ceil(16);
     let name = entry_name(w.fmt, geom, nt, act.is_some());
     gpu.bind_thread()?;
-    gpu.ensure_embedded_kernel(MODULE, IMAGE, &name)?;
+    let (module, image) = object_for_arch(&gpu.arch);
+    gpu.ensure_embedded_kernel(module, image, &name)?;
     let mut args = [0u8; KERNARG_BYTES];
     for (i, p) in [
         w.q.buf.as_ptr(),
@@ -441,8 +473,8 @@ pub fn hc8_read_up(
     rows: usize,
     hidden: usize,
 ) -> HipResult<String> {
-    if gpu.arch != "gfx1201" {
-        return Err(err("requires exact gfx1201; no HIP fallback"));
+    if !matches!(gpu.arch.as_str(), "gfx1201" | "gfx1200") {
+        return Err(err("requires gfx1201/gfx1200; no HIP fallback"));
     }
     if w.fmt != Hc8Fmt::E4m3 {
         return Err(err("read_up: the fused read exists for e4m3 only"));
@@ -468,10 +500,11 @@ pub fn hc8_read_up(
             )));
         }
     }
-    IMAGE_VERIFIED.clone().map_err(err)?;
+    verify_image_for_arch(&gpu.arch).map_err(err)?;
     let name = read_up_symbol(rows.div_ceil(16) as u32);
     gpu.bind_thread()?;
-    gpu.ensure_embedded_kernel(MODULE, IMAGE, &name)?;
+    let (module, image) = object_for_arch(&gpu.arch);
+    gpu.ensure_embedded_kernel(module, image, &name)?;
     let mut args = [0u8; READ_UP_KERNARG_BYTES as usize];
     for (i, p) in [
         w.q.buf.as_ptr(),

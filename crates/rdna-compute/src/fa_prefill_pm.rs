@@ -16,6 +16,11 @@ pub const MODULE: &str = "fa_prefill_pm_gfx1201";
 pub const PRECONVERT: &str = "attention_fa2_q_preconvert_pm_gfx1201";
 pub const DIRECT: &str = "attention_q8_0_fa2_gqa_pm_gfx1201";
 pub const IMAGE: &[u8] = include_bytes!("../../../kernels/fa_prefill_pm_gfx1201.hxaco");
+
+pub const MODULE_GFX1200: &str = "fa_prefill_pm_gfx1200";
+pub const PRECONVERT_GFX1200: &str = "attention_fa2_q_preconvert_pm_gfx1200";
+pub const DIRECT_GFX1200: &str = "attention_q8_0_fa2_gqa_pm_gfx1200";
+pub const IMAGE_GFX1200: &[u8] = include_bytes!("../../../kernels/fa_prefill_pm_gfx1200.hxaco");
 pub const MIN_ROWS: usize = 64;
 pub const MAX_ROWS: usize = 8192;
 pub const MAX_CONTEXT: usize = 262_144;
@@ -40,6 +45,11 @@ const FP8_DIRECT_LDS: u32 = 32_768;
 pub const FP8_MODULE: &str = "fa_prefill_fp8_pm_gfx1201";
 pub const FP8_DIRECT: &str = "attention_fp8_e4m3_fa2_gqa_f16_pm_gfx1201";
 pub const FP8_IMAGE: &[u8] = include_bytes!("../../../kernels/fa_prefill_fp8_pm_gfx1201.hxaco");
+
+pub const FP8_MODULE_GFX1200: &str = "fa_prefill_fp8_pm_gfx1200";
+pub const FP8_DIRECT_GFX1200: &str = "attention_fp8_e4m3_fa2_gqa_f16_pm_gfx1200";
+pub const FP8_IMAGE_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/fa_prefill_fp8_pm_gfx1200.hxaco");
 /// Native fp8 token row: `[KV_HEADS*HEAD_DIM e4m3 codes (head-major)][KV_HEADS f16 scales]`.
 const FP8_CACHE_ROW_BYTES: usize = KV_HEADS * (HEAD_DIM + 2);
 const _: () = assert!(FP8_CACHE_ROW_BYTES == 516);
@@ -69,6 +79,14 @@ impl FaPrefillKvCodec {
         }
     }
 
+    pub fn direct_module_for_arch(self, arch: &str) -> &'static str {
+        match (arch, self) {
+            ("gfx1200", Self::Q8_0) => MODULE_GFX1200,
+            ("gfx1200", Self::Fp8E4M3) => FP8_MODULE_GFX1200,
+            _ => self.direct_module(),
+        }
+    }
+
     /// This codec's direct export.
     pub const fn direct_symbol(self) -> &'static str {
         match self {
@@ -77,10 +95,34 @@ impl FaPrefillKvCodec {
         }
     }
 
+    pub fn direct_symbol_for_arch(self, arch: &str) -> &'static str {
+        match (arch, self) {
+            ("gfx1200", Self::Q8_0) => DIRECT_GFX1200,
+            ("gfx1200", Self::Fp8E4M3) => FP8_DIRECT_GFX1200,
+            _ => self.direct_symbol(),
+        }
+    }
+
     fn direct_image(self) -> &'static [u8] {
         match self {
             Self::Q8_0 => IMAGE,
             Self::Fp8E4M3 => FP8_IMAGE,
+        }
+    }
+
+    fn direct_image_for_arch(self, arch: &str) -> &'static [u8] {
+        match (arch, self) {
+            ("gfx1200", Self::Q8_0) => IMAGE_GFX1200,
+            ("gfx1200", Self::Fp8E4M3) => FP8_IMAGE_GFX1200,
+            _ => self.direct_image(),
+        }
+    }
+
+    fn preconvert_for_arch(arch: &str) -> (&'static str, &'static [u8], &'static str) {
+        if arch == "gfx1200" {
+            (MODULE_GFX1200, IMAGE_GFX1200, PRECONVERT_GFX1200)
+        } else {
+            (MODULE, IMAGE, PRECONVERT)
         }
     }
 
@@ -272,8 +314,8 @@ impl Gpu {
                 "eager only: capture and replay recording are unsupported",
             ));
         }
-        if self.arch != "gfx1201" {
-            return Err(err("requires gfx1201; no HIP fallback"));
+        if !matches!(self.arch.as_str(), "gfx1201" | "gfx1200") {
+            return Err(err("requires gfx1201/gfx1200; no HIP fallback"));
         }
         Ok(())
     }
@@ -283,13 +325,14 @@ impl Gpu {
     /// preconvert from it only when the launch preconverts, plus its own direct module.
     fn fa_prefill_pm_load(&mut self, codec: FaPrefillKvCodec, preconvert: bool) -> HipResult<()> {
         self.bind_thread()?;
+        let (pre_mod, pre_img, pre_sym) = FaPrefillKvCodec::preconvert_for_arch(&self.arch);
         if preconvert || codec == FaPrefillKvCodec::Q8_0 {
-            self.ensure_embedded_kernel(MODULE, IMAGE, PRECONVERT)?;
+            self.ensure_embedded_kernel(pre_mod, pre_img, pre_sym)?;
         }
         self.ensure_embedded_kernel(
-            codec.direct_module(),
-            codec.direct_image(),
-            codec.direct_symbol(),
+            codec.direct_module_for_arch(&self.arch),
+            codec.direct_image_for_arch(&self.arch),
+            codec.direct_symbol_for_arch(&self.arch),
         )
     }
 
@@ -300,8 +343,9 @@ impl Gpu {
         rows: usize,
     ) -> HipResult<()> {
         let mut args = pre_kernargs(q, q16, rows);
+        let (_, _, pre_sym) = FaPrefillKvCodec::preconvert_for_arch(&self.arch);
         self.launch_blob_recorded(
-            PRECONVERT,
+            pre_sym,
             pre_grid(rows),
             PRE_BLOCK,
             0,
@@ -323,7 +367,7 @@ impl Gpu {
     ) -> HipResult<()> {
         let mut args = direct_kernargs(q16, k, v, out, positions, rows);
         self.launch_blob_recorded(
-            codec.direct_symbol(),
+            codec.direct_symbol_for_arch(&self.arch),
             direct_grid(rows),
             DIRECT_BLOCK,
             codec.direct_lds_bytes(),

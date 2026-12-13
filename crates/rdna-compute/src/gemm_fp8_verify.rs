@@ -311,9 +311,9 @@ impl Gpu {
     pub fn fp8_verify_enter(&mut self, target: Fp8VerifyTarget) -> HipResult<bool> {
         let want = self.flags.cb_verify_fp8;
         if want {
-            if self.arch != "gfx1201" {
+            if !matches!(self.arch.as_str(), "gfx1201" | "gfx1200") {
                 return Err(fp8_err(&format!(
-                    "HIPFIRE_CB_VERIFY_FP8: FP8 verify GEMMs exist only on gfx1201, not {}",
+                    "HIPFIRE_CB_VERIFY_FP8: FP8 verify GEMMs exist only on gfx1200/gfx1201, not {}",
                     self.arch
                 )));
             }
@@ -364,9 +364,9 @@ impl Gpu {
     /// Fail-closed domain check shared by every entry: runs before any
     /// load or launch.
     fn fp8_verify_validate(&self, what: &str, ms: &[usize], k: usize, n: usize) -> HipResult<()> {
-        if self.arch != "gfx1201" {
+        if !matches!(self.arch.as_str(), "gfx1201" | "gfx1200") {
             return Err(fp8_err(&format!(
-                "{what}: FP8 verify GEMMs exist only on gfx1201, not {}",
+                "{what}: FP8 verify GEMMs exist only on gfx1200/gfx1201, not {}",
                 self.arch
             )));
         }
@@ -421,8 +421,8 @@ impl Gpu {
                 x.dtype
             )));
         }
-        if self.arch != "gfx1201" {
-            return Err(fp8_err(&format!("{WHAT}: gfx1201 only, not {}", self.arch)));
+        if !matches!(self.arch.as_str(), "gfx1201" | "gfx1200") {
+            return Err(fp8_err(&format!("{WHAT}: gfx1200/gfx1201 only, not {}", self.arch)));
         }
         if k == 0 || k % 256 != 0 || k > FP8_VERIFY_PACK_MAX_K {
             return Err(fp8_err(&format!(
@@ -488,11 +488,12 @@ impl Gpu {
     /// is an error.
     fn fp8_verify_load(&mut self, op: Fp8VerifyOp, tile: Fp8VerifyTile) -> HipResult<&'static str> {
         let symbol = fp8_verify_symbol(op, tile);
-        self.ensure_embedded_kernel(
-            FP8_VERIFY_MODULE,
-            kernels::MQ4_FP8_VERIFY_PM_GFX1201,
-            symbol,
-        )?;
+        let (pm_mod, pm_img) = if self.arch == "gfx1200" {
+            ("mq4_fp8_verify_pm_gfx1200", kernels::MQ4_FP8_VERIFY_PM_GFX1200)
+        } else {
+            (FP8_VERIFY_MODULE, kernels::MQ4_FP8_VERIFY_PM_GFX1201)
+        };
+        self.ensure_embedded_kernel(pm_mod, pm_img, symbol)?;
         Ok(symbol)
     }
 

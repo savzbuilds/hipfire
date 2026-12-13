@@ -9,7 +9,7 @@ use hip_bridge::{HipError, HipResult};
 use sha2::{Digest, Sha256};
 use std::{ffi::c_void, sync::LazyLock};
 
-const MODULE: &str = "gemm_hfq4g256_rows_pm";
+pub const MODULE: &str = "pm_decode_gemm_hfq4g256_rows_pm";
 const IMAGE: &[u8] =
     include_bytes!("../../../kernels/pm-decode/gfx1201/gemm_hfq4g256_rows_pm.hxaco");
 const SHA256: &str = "657eb7c1828fdb80f078c239f17527b4b6e249023824d7864178840bfe2129cb";
@@ -21,8 +21,31 @@ static VERIFIED: LazyLock<bool> = LazyLock::new(|| {
     got == SHA256
 });
 
+const IMAGE_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/pm-decode/gfx1200/gemm_hfq4g256_rows_pm.hxaco");
+const SHA256_GFX1200: &str = "30d20b92ab7fb47e21da7fcf2ad81bfcb5366032c0492e3b38f4a074dd74064e";
+static VERIFIED_GFX1200: LazyLock<bool> = LazyLock::new(|| {
+    let got: String = Sha256::digest(IMAGE_GFX1200)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    got == SHA256_GFX1200
+});
+
+pub const MODULE_GFX1200: &str = "pm_decode_gemm_hfq4g256_rows_pm_gfx1200";
+
 pub(crate) fn route_object() -> (&'static str, &'static [u8], &'static [&'static str]) {
     (MODULE, IMAGE, &[MODULE])
+}
+
+pub(crate) fn route_object_for_arch(arch: &str) -> (&'static str, &'static [u8], &'static [&'static str]) {
+    if arch == "gfx1200" {
+        // Export symbol inside gemm_hfq4g256_rows_pm.hxaco is arch-neutral MODULE,
+        // while module key stays arch-specific to avoid cache collisions.
+        (MODULE_GFX1200, IMAGE_GFX1200, &[MODULE])
+    } else {
+        route_object()
+    }
 }
 
 impl Gpu {
@@ -30,7 +53,7 @@ impl Gpu {
     /// 32-bit raw-buffer addressing; grid-y uses the 16-bit hardware id.
     pub fn supports_gemm_hfq4g256_rows_pm(&self, m: usize, k: usize, n: usize) -> bool {
         let fits = |v: Option<usize>| v.is_some_and(|v| v <= i32::MAX as usize);
-        self.arch == "gfx1201"
+        matches!(self.arch.as_str(), "gfx1201" | "gfx1200")
             && m > 0
             && k > 0
             && n > 0
@@ -68,14 +91,19 @@ impl Gpu {
         {
             return Err(HipError::new(0, "gemm_hfq4g256_rows_pm: undersized tensor"));
         }
-        if !*VERIFIED {
+        let (module, image, verified) = if self.arch == "gfx1200" {
+            (MODULE_GFX1200, IMAGE_GFX1200, *VERIFIED_GFX1200)
+        } else {
+            (MODULE, IMAGE, *VERIFIED)
+        };
+        if !verified {
             return Err(HipError::new(
                 0,
                 "gemm_hfq4g256_rows_pm: embedded image hash mismatch",
             ));
         }
         self.bind_thread()?;
-        self.ensure_embedded_kernel(MODULE, IMAGE, MODULE)?;
+        self.ensure_embedded_kernel(module, image, MODULE)?;
         let (ap, xp, yp) = (a.buf.as_ptr(), x.buf.as_ptr(), y.buf.as_ptr());
         let (mv, kv, nv) = (m as i32, k as i32, n as i32);
         let mut params: [*mut c_void; 6] = [

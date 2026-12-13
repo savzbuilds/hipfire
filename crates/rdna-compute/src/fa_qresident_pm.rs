@@ -17,6 +17,37 @@ pub const MODULE: &str = "fa_qresident_a3b_pm_gfx1201";
 pub const SYMBOL_DIRECT: &str = "attention_fp8_e4m3_fa2_gqa_qresident_v2_q8_a3b_pm_gfx1201";
 pub const SYMBOL_RANGE: &str = "attention_fp8_e4m3_fa2_gqa_qresident_v2_q8_range_a3b_pm_gfx1201";
 pub const IMAGE: &[u8] = include_bytes!("../../../kernels/fa_qresident_a3b_pm_gfx1201.hxaco");
+
+pub const MODULE_GFX1200: &str = "fa_qresident_a3b_pm_gfx1200";
+pub const SYMBOL_DIRECT_GFX1200: &str = "attention_fp8_e4m3_fa2_gqa_qresident_v2_q8_a3b_pm_gfx1200";
+pub const SYMBOL_RANGE_GFX1200: &str =
+    "attention_fp8_e4m3_fa2_gqa_qresident_v2_q8_range_a3b_pm_gfx1200";
+pub const IMAGE_GFX1200: &[u8] = include_bytes!("../../../kernels/fa_qresident_a3b_pm_gfx1200.hxaco");
+
+pub fn direct_symbol_for_arch(arch: &str) -> &'static str {
+    if arch == "gfx1200" {
+        SYMBOL_DIRECT_GFX1200
+    } else {
+        SYMBOL_DIRECT
+    }
+}
+
+pub fn range_symbol_for_arch(arch: &str) -> &'static str {
+    if arch == "gfx1200" {
+        SYMBOL_RANGE_GFX1200
+    } else {
+        SYMBOL_RANGE
+    }
+}
+
+pub fn object_for_arch(arch: &str) -> (&'static str, &'static [u8]) {
+    if arch == "gfx1200" {
+        (MODULE_GFX1200, IMAGE_GFX1200)
+    } else {
+        (MODULE, IMAGE)
+    }
+}
+
 pub const KERNARG_BYTES: usize = 68;
 pub const BLOCK: [u32; 3] = [768, 1, 1];
 pub const LDS: u32 = 49_936;
@@ -25,7 +56,8 @@ impl Gpu {
     /// Load the PM module's `symbol` (one of [`SYMBOL_DIRECT`] / [`SYMBOL_RANGE`]).
     pub(crate) fn fa_qresident_pm_load(&mut self, symbol: &str) -> HipResult<()> {
         self.bind_thread()?;
-        self.ensure_embedded_kernel(MODULE, IMAGE, symbol)
+        let (module, image) = object_for_arch(&self.arch);
+        self.ensure_embedded_kernel(module, image, symbol)
     }
 }
 

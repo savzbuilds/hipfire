@@ -645,6 +645,10 @@ pub fn slab_rowtile_planner(arch: &str) -> Option<(&'static str, &'static [u8])>
             "qwen4_slab_union_plan_t8_pm_gfx1201",
             kernels::QWEN4_SLAB_UNION_PLAN_T8_PM_GFX1201,
         )),
+        "gfx1200" => Some((
+            "qwen4_slab_union_plan_t8_pm_gfx1200",
+            kernels::QWEN4_SLAB_UNION_PLAN_T8_PM_GFX1200,
+        )),
         "gfx1100" => Some((
             "qwen4_slab_union_plan_t8_pm_gfx1100",
             kernels::QWEN4_SLAB_UNION_PLAN_T8_PM_GFX1100,
@@ -688,6 +692,10 @@ fn slab_verify_rowtile_pin(module: &str) -> HipResult<()> {
         "qwen4_slab_union_plan_t8_pm_gfx1201" => verify!(
             QWEN4_SLAB_UNION_PLAN_T8_PM_GFX1201,
             QWEN4_SLAB_UNION_PLAN_T8_PM_GFX1201_SHA256
+        ),
+        "qwen4_slab_union_plan_t8_pm_gfx1200" => verify!(
+            QWEN4_SLAB_UNION_PLAN_T8_PM_GFX1200,
+            QWEN4_SLAB_UNION_PLAN_T8_PM_GFX1200_SHA256
         ),
         "qwen4_slab_union_plan_t8_pm_gfx1100" => verify!(
             QWEN4_SLAB_UNION_PLAN_T8_PM_GFX1100,

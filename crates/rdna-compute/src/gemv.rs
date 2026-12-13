@@ -433,8 +433,10 @@ pub enum Q8RowsExactRoute {
 /// [`Q8RowsExactRoute`] for `arch` and a Q8_0 weight of in-dim `k`.
 pub fn q8_0_rows_exact_route(arch: &str, k: usize) -> Q8RowsExactRoute {
     match arch {
-        "gfx1100" | "gfx1201" if k <= Q8_0_DECODE_WIDE_MAX_K => Q8RowsExactRoute::Wide,
-        "gfx1100" | "gfx1201" | "gfx1151" if k > Q8_0_DECODE_WIDE_MAX_K => Q8RowsExactRoute::Narrow,
+        "gfx1100" | "gfx1201" | "gfx1200" if k <= Q8_0_DECODE_WIDE_MAX_K => Q8RowsExactRoute::Wide,
+        "gfx1100" | "gfx1201" | "gfx1200" | "gfx1151" if k > Q8_0_DECODE_WIDE_MAX_K => {
+            Q8RowsExactRoute::Narrow
+        }
         _ => Q8RowsExactRoute::PerRowSingleton,
     }
 }
@@ -474,7 +476,7 @@ pub const Q8_0_FAST_THREADS: usize = Q8_0_FAST_ROWS_PER_BLOCK * 32;
 /// aligned) and the 4-byte / 16-byte alignment of the weight / activation base the
 /// kernel's dword / float4 loads need. Pure; the caller adds the kill switch.
 pub fn q8_0_fast_admits(arch: &str, k: usize, a_addr: usize, x_addr: usize) -> bool {
-    matches!(arch, "gfx1100" | "gfx1201")
+    matches!(arch, "gfx1100" | "gfx1201" | "gfx1200")
         && k > Q8_0_DECODE_WIDE_MAX_K
         && k.is_multiple_of(64)
         && a_addr.is_multiple_of(4)
@@ -589,18 +591,23 @@ impl RowTileKind {
         Some(match (self, arch) {
             (Self::Mq4X4, "gfx1151") => "gemv_mq4g256v2_rows_x4_t8_pm_gfx1151",
             (Self::Mq4X4, "gfx1201") => "gemv_mq4g256v2_rows_x4_t8_pm_gfx1201",
+            (Self::Mq4X4, "gfx1200") => "gemv_mq4g256v2_rows_x4_t8_pm_gfx1200",
             (Self::Mq4X4, "gfx1100") => "gemv_mq4g256v2_rows_x4_t8_pm_gfx1100",
             (Self::Mq6, "gfx1151") => crate::lane_rows_pm::MQ6_ROWTILE,
             (Self::Mq6, "gfx1201") => "gemv_mq6g256v2_rows_t8_pm_gfx1201",
+            (Self::Mq6, "gfx1200") => "gemv_mq6g256v2_rows_t8_pm_gfx1200",
             (Self::Mq6, "gfx1100") => "gemv_mq6g256v2_rows_t8_pm_gfx1100",
             (Self::Mq6X4, "gfx1151") => crate::lane_rows_pm::MQ6_X4_ROWTILE,
             (Self::Mq6X4, "gfx1201") => "gemv_mq6g256v2_rows_x4_t8_pm_gfx1201",
+            (Self::Mq6X4, "gfx1200") => "gemv_mq6g256v2_rows_x4_t8_pm_gfx1200",
             (Self::Mq6X4, "gfx1100") => "gemv_mq6g256v2_rows_x4_t8_pm_gfx1100",
             (Self::Bf16X4, "gfx1151") => BF16_X4_ROWTILE_PM,
             (Self::Bf16X4, "gfx1201") => "gemv_bf16_xf32_rows_x4_t8_pm_gfx1201",
+            (Self::Bf16X4, "gfx1200") => "gemv_bf16_xf32_rows_x4_t8_pm_gfx1200",
             (Self::Bf16X4, "gfx1100") => "gemv_bf16_xf32_rows_x4_t8_pm_gfx1100",
             (Self::Bf16K4, "gfx1151") => BF16_K4_ROWTILE_PM,
             (Self::Bf16K4, "gfx1201") => "gemv_bf16_xf32_k4_rows_t8_pm_gfx1201",
+            (Self::Bf16K4, "gfx1200") => "gemv_bf16_xf32_k4_rows_t8_pm_gfx1200",
             (Self::Bf16K4, "gfx1100") => "gemv_bf16_xf32_k4_rows_t8_pm_gfx1100",
             _ => return None,
         })
@@ -691,6 +698,31 @@ fn verify_rowtile_image(image: &[u8], expected: &str) -> Result<(), String> {
     }
     Ok(())
 }
+
+static MQ6_ROWTILE_GFX1200_VERIFIED: LazyLock<Result<(), String>> = LazyLock::new(|| {
+    verify_rowtile_image(
+        kernels::LANE_ROWS_MQ6_PM_GFX1200,
+        kernels::LANE_ROWS_MQ6_PM_GFX1200_SHA256,
+    )
+});
+static BF16_ROWTILE_GFX1200_VERIFIED: LazyLock<Result<(), String>> = LazyLock::new(|| {
+    verify_rowtile_image(
+        kernels::LANE_ROWS_BF16_PM_GFX1200,
+        kernels::LANE_ROWS_BF16_PM_GFX1200_SHA256,
+    )
+});
+static MQ4_ROWTILE_GFX1200_VERIFIED: LazyLock<Result<(), String>> = LazyLock::new(|| {
+    verify_rowtile_image(
+        kernels::MQ4_ROWS_X4_PM_GFX1200,
+        kernels::MQ4_ROWS_X4_PM_GFX1200_SHA256,
+    )
+});
+static LEGACY_MQ4_ROWTILE_GFX1200_VERIFIED: LazyLock<Result<(), String>> = LazyLock::new(|| {
+    verify_rowtile_image(
+        kernels::LEGACY_MQ4_ROWTILES_PM_GFX1200,
+        kernels::LEGACY_MQ4_ROWTILES_PM_GFX1200_SHA256,
+    )
+});
 
 static MQ6_ROWTILE_GFX1201_VERIFIED: LazyLock<Result<(), String>> = LazyLock::new(|| {
     verify_rowtile_image(
@@ -1180,7 +1212,7 @@ pub(crate) fn mq6_rows_split_config(
         return None;
     }
     match arch {
-        "gfx1201" => Some(if m_total <= 8192 {
+        "gfx1201" | "gfx1200" => Some(if m_total <= 8192 {
             (4, 4)
         } else if rows <= 4 {
             (8, 4)
@@ -22203,6 +22235,7 @@ impl Gpu {
         let verified = match self.arch.as_str() {
             "gfx1151" => &*LEGACY_MQ4_ROWTILE_GFX1151_VERIFIED,
             "gfx1201" => &*LEGACY_MQ4_ROWTILE_GFX1201_VERIFIED,
+            "gfx1200" => &*LEGACY_MQ4_ROWTILE_GFX1200_VERIFIED,
             _ => {
                 return Err(hip_bridge::HipError::new(
                     1,
@@ -22254,6 +22287,17 @@ impl Gpu {
                     symbol,
                 );
             }
+            "gfx1200" if RowTileKind::Mq4X4.symbol("gfx1200") == Some(symbol) => {
+                MQ4_ROWTILE_GFX1200_VERIFIED
+                    .clone()
+                    .map_err(|reason| hip_bridge::HipError::new(1, &reason))?;
+                self.bind_thread()?;
+                return self.ensure_embedded_kernel(
+                    "mq4_rows_x4_pm_gfx1200",
+                    kernels::MQ4_ROWS_X4_PM_GFX1200,
+                    symbol,
+                );
+            }
             "gfx1100" if RowTileKind::Mq4X4.symbol("gfx1100") == Some(symbol) => {
                 MQ4_ROWTILE_GFX1100_VERIFIED
                     .clone()
@@ -22297,6 +22341,34 @@ impl Gpu {
                 );
             }
             "gfx1201" => {}
+            "gfx1200" => {
+                let (module, image, verified) = if [RowTileKind::Mq6, RowTileKind::Mq6X4]
+                    .into_iter()
+                    .any(|kind| kind.symbol("gfx1200") == Some(symbol))
+                {
+                    (
+                        "lane_rows_mq6_pm_gfx1200",
+                        kernels::LANE_ROWS_MQ6_PM_GFX1200,
+                        &*MQ6_ROWTILE_GFX1200_VERIFIED,
+                    )
+                } else if [RowTileKind::Bf16X4, RowTileKind::Bf16K4]
+                    .into_iter()
+                    .any(|kind| kind.symbol("gfx1200") == Some(symbol))
+                {
+                    (
+                        "lane_rows_bf16_pm_gfx1200",
+                        kernels::LANE_ROWS_BF16_PM_GFX1200,
+                        &*BF16_ROWTILE_GFX1200_VERIFIED,
+                    )
+                } else {
+                    return Err(unsupported());
+                };
+                verified
+                    .clone()
+                    .map_err(|reason| hip_bridge::HipError::new(1, &reason))?;
+                self.bind_thread()?;
+                return self.ensure_embedded_kernel(module, image, symbol);
+            }
             _ => return Err(unsupported()),
         }
         let (module, image, verified) = if [RowTileKind::Mq6, RowTileKind::Mq6X4]
@@ -23489,6 +23561,11 @@ impl Gpu {
                 "mq4_rows_x4_pm_gfx1201",
                 kernels::MQ4_ROWS_X4_PM_GFX1201,
                 "gemv_mq4g256v2_rows_x4_pm_gfx1201",
+            )),
+            "gfx1200" => Some((
+                "mq4_rows_x4_pm_gfx1200",
+                kernels::MQ4_ROWS_X4_PM_GFX1200,
+                "gemv_mq4g256v2_rows_x4_pm_gfx1200",
             )),
             _ => None,
         };
@@ -25847,7 +25924,14 @@ impl Gpu {
                 .qwen4_mq6_r8_pk_enabled()
                 .then(|| {
                     mq6_rows_pk_config(&self.arch, rows, m)
-                        .or_else(|| mq6_head_pk_config(self.arch_caps.is_gfx1201(), rows, m, k))
+                        .or_else(|| {
+                            mq6_head_pk_config(
+                                self.arch_caps.is_gfx1201() || self.arch_caps.is_gfx1200(),
+                                rows,
+                                m,
+                                k,
+                            )
+                        })
                 })
                 .flatten();
             if let Some((w, s)) = pk.or_else(|| mq6_rows_split_config(&self.arch, rows, m)) {
@@ -26725,8 +26809,9 @@ mod rowtile_launch_tests {
         ] {
             assert!(kind.symbol("gfx1151").unwrap().ends_with("_gfx1151"));
             assert!(kind.symbol("gfx1201").unwrap().ends_with("_gfx1201"));
+            assert!(kind.symbol("gfx1200").unwrap().ends_with("_gfx1200"));
             assert!(kind.symbol("gfx1100").unwrap().ends_with("_gfx1100"));
-            assert_eq!(kind.symbol("gfx1200"), None);
+            assert_eq!(kind.symbol("gfx1101"), None);
         }
     }
 

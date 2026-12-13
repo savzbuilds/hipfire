@@ -192,7 +192,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
         };
     }
 
-    if matches!(arch, "gfx1100" | "gfx1151" | "gfx1201") {
+    if matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200") {
         add!(
             "qsa_mrope",
             kernels::QSA_MROPE_SRC,
@@ -471,7 +471,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             ["gemv_hfq4g256"]
         ),
     }
-    if arch == "gfx1201" {
+    if matches!(arch, "gfx1201" | "gfx1200") {
         add!(
             "fused_gate_up_mq4g256v2_k5120_gfx1201",
             kernels::fused_gate_up_mq4g256v2_k5120_gfx1201_src(),
@@ -860,7 +860,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
         ["logit_penalty_table_rows"]
     );
 
-    if arch == "gfx1201" {
+    if matches!(arch, "gfx1201" | "gfx1200") {
         // H2 and small-model first-token JIT: use the actual module key, even
         // when it differs from the kernel symbol or the source filename.
         add!(
@@ -1287,7 +1287,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
     // generic RoPE, gated short-conv and sampler kernels. A host without hipcc
     // can only run what the pack carries, so each is packaged for all three
     // (`pack_carries_every_shared_launcher_module_on_every_arch`).
-    if matches!(arch, "gfx1201" | "gfx1100") {
+    if matches!(arch, "gfx1201" | "gfx1200" | "gfx1100") {
         add!(
             "gemv_q8_0_fast",
             kernels::GEMV_Q8_0_FAST_SRC,
@@ -1310,7 +1310,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             ]
         );
     }
-    if matches!(arch, "gfx1201" | "gfx1100" | "gfx1151") {
+    if matches!(arch, "gfx1201" | "gfx1200" | "gfx1100" | "gfx1151") {
         add!(
             "gemv_q8_0_wide",
             kernels::GEMV_Q8_0_WIDE_SRC,
@@ -1331,7 +1331,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
     // H2 (Qwen3.8-27B MQ4v2) prefill, MTP and DFlash modules JIT-compiled by
     // `hipfire serve`/`run` beyond the inventory above: gfx1201 fp8 KV, and
     // gfx1100/gfx1151 Q8 KV. Symbols are every kernel each object defines.
-    if matches!(arch, "gfx1201" | "gfx1100" | "gfx1151") {
+    if matches!(arch, "gfx1201" | "gfx1200" | "gfx1100" | "gfx1151") {
         add!(
             "attention_dflash_sliding_f32",
             kernels::ATTENTION_DFLASH_SLIDING_SRC,
@@ -1363,7 +1363,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             ["rope_batched_f32"]
         );
     }
-    if matches!(arch, "gfx1201" | "gfx1151") {
+    if matches!(arch, "gfx1201" | "gfx1200" | "gfx1151") {
         add!(
             "add",
             kernels::ADD_SRC,
@@ -1561,7 +1561,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             ]
         );
     }
-    if arch == "gfx1201" {
+    if matches!(arch, "gfx1201" | "gfx1200") {
         // Z/beta/alpha fold split of the non-fused IU4 verify GDN projection
         // (`gemm_zba_fold_g12_iu4_prepared`); shares the halo split's source.
         add!(
@@ -1892,7 +1892,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
     // `Gpu::select_regrid_enabled` routes the row selectors through these on
     // gfx1201, gfx1151 and gfx1100 (measured: Halo 27B DFlash/MTP request them
     // first on a host without hipcc).
-    if matches!(arch, "gfx1201" | "gfx1151" | "gfx1100") {
+    if matches!(arch, "gfx1201" | "gfx1200" | "gfx1151" | "gfx1100") {
         add!(
             "select_regrid",
             crate::select_regrid::SELECT_REGRID_SRC,
@@ -2789,7 +2789,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
     // `qwen4_gemm_wmma_lds256` beside the shipped LDS256 source). Sources are
     // the exact expressions the callsites pass to `ensure_kernel`; symbols are
     // every kernel the arch's object defines.
-    if matches!(arch, "gfx1201" | "gfx1100" | "gfx1151") {
+    if matches!(arch, "gfx1201" | "gfx1200" | "gfx1100" | "gfx1151") {
         add!(
             "copy_f32_buffer",
             kernels::COPY_F32_BUFFER_SRC,
@@ -2870,7 +2870,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             kernels::GEMM_MQ4G128V2_MOE_GROUPED_TOP10_O8_R16_GFX1151_SRC,
             ["gemm_mq4g128v2_moe_grouped_top10_o8_r16_gfx1151",]
         );
-        if arch == "gfx1201" {
+        if matches!(arch, "gfx1201" | "gfx1200") {
             add!(
                 "gemm_mq4g128v2p_moe_grouped_top10_o8_r16_gfx1201",
                 kernels::GEMM_MQ4G128V2P_MOE_GROUPED_TOP10_O8_R16_GFX1201_SRC,
@@ -2955,7 +2955,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
         );
         // Packed-epilogue MQ6 rows kernels (exact gfx1201 only): same (W, S)
         // exports as the `_split_` family above.
-        if arch == "gfx1201" {
+        if matches!(arch, "gfx1201" | "gfx1200") {
             add!(
                 "gemm_mq6g256v2_f32_rows_pk",
                 kernels::GEMM_MQ6G256V2_F32_ROWS_PK_SRC,
@@ -3024,7 +3024,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             ]
         );
         // DESIGN F1: drop-zero planar routed-expert twins (exact gfx1201 only).
-        if arch == "gfx1201" {
+        if matches!(arch, "gfx1201" | "gfx1200") {
             add!(
                 "gemv_mq4g128v2p_moe_down_top10_indexed_batched_expanded",
                 kernels::GEMV_MQ4G128V2P_MOE_DOWN_TOP10_INDEXED_BATCHED_EXPANDED_SRC,
@@ -3140,7 +3140,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
         // GEMM source. The module therefore also defines the legacy entries (never requested from it:
         // the launchers load those from `qwen4_moe_ep_a8_gfx12`); the registry declares what the
         // source defines.
-        if arch == "gfx1201" {
+        if matches!(arch, "gfx1201" | "gfx1200") {
             add!(
                 "qwen4_moe_ep_a8_rot_gfx12",
                 kernels::QWEN4_MOE_EP_A8_ROT_SRC,
@@ -3336,7 +3336,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
         );
         add!("zero_f32", kernels::ZERO_F32_SRC, ["zero_f32"]);
     }
-    if arch == "gfx1201" {
+    if matches!(arch, "gfx1201" | "gfx1200") {
         add!(
             "topk8_rows_mq6g256v2",
             kernels::TOPK8_ROWS_MQ6G256V2_SRC,
@@ -3358,14 +3358,14 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             ]
         );
     }
-    if matches!(arch, "gfx1201" | "gfx1100") {
+    if matches!(arch, "gfx1201" | "gfx1200" | "gfx1100") {
         add!(
             "gemv_bf16_xf32",
             kernels::gemv_bf16_xf32_src(arch == "gfx1151"),
             ["gemv_bf16_xf32"]
         );
     }
-    if matches!(arch, "gfx1201" | "gfx1151") {
+    if matches!(arch, "gfx1201" | "gfx1200" | "gfx1151") {
         add!(
             "gemv_mq2g256v2",
             kernels::GEMV_MQ2G256V2_SRC,
@@ -3495,7 +3495,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             ["moe_router_softmax_top10_f32_fast"]
         );
         // Fused router + scatter, one launch.
-        if arch == "gfx1201" {
+        if matches!(arch, "gfx1201" | "gfx1200") {
             // Output-tiled Qwen4 decode BF16 rows GEMVs.
             add!(
                 "qwen4_gemv_bf16_xf32_otile",
@@ -3872,7 +3872,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             }
         }
     }
-    if arch == "gfx1201" {
+    if matches!(arch, "gfx1201" | "gfx1200") {
         // Keep the actual Q8 singleton and narrow-row HIP oracle exports.
         add!(
             "qwen4_gemv_q8_0_wide",
@@ -4912,24 +4912,10 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
         );
     }
     if arch == "gfx1200" {
-        // Fork addition (Navi 44): only the modules the aggregate symmetric-IU4
-        // descriptor needs (mirrors the gfx1150 block). The GEMM image is the
-        // embedded gfx1200 PM bundle; producer/checker are hipcc sources
-        // compiled for this arch.
-        add!(
-            "mq_rotate_x_i4",
-            kernels::MQ_ROTATE_X_I4_SRC,
-            ["mq_rotate_x_i4"]
-        );
         add!(
             "qwen4_moe_sym_check_gfx1200",
             kernels::qwen4_moe_sym_check_gfx1200_src(),
             ["qwen4_moe_sym_check_gfx1200"]
-        );
-        add!(
-            "qwen4_moe_rotate128_i4",
-            kernels::QWEN4_MOE_ROTATE128_I4_SRC,
-            ["qwen4_moe_rotate128_i4"]
         );
     }
     // gfx1030 (RDNA2) Qwen3.5 dense MQ4 AR closure: modules the beta JIT route compiled on
@@ -5067,7 +5053,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
     }
     // Default-on `HIPFIRE_QWEN4_HC_ROW_FOLD` on gfx1201: the MoE-tail and mixer-tail row
     // folds, in the same module (the `__GFX12__` entries are compiled for gfx12 only).
-    if arch == "gfx1201" {
+    if matches!(arch, "gfx1201" | "gfx1200") {
         add!(
             "hc_row_fold",
             crate::hc_row_fold::SRC,
@@ -5127,7 +5113,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
     // gfx1151 and gfx1201 beyond the inventory above. Sources are the exact
     // expressions the callsites pass to `ensure_kernel`; symbols are every
     // kernel the arch's object defines.
-    if matches!(arch, "gfx1201" | "gfx1100" | "gfx1151") {
+    if matches!(arch, "gfx1201" | "gfx1200" | "gfx1100" | "gfx1151") {
         add!(
             "gated_delta_net_q8_compact2_b2",
             kernels::GATED_DELTA_NET_Q8_COMPACT2_B2_SRC,
@@ -5226,7 +5212,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
                 ["moe_router_softmax_topk_k8_wave64_exact_bf16rt"]
             );
         }
-        if arch == "gfx1201" {
+        if matches!(arch, "gfx1201" | "gfx1200") {
             add!(
                 "moe_scatter_stable_k8",
                 kernels::MOE_SCATTER_STABLE_K8_SRC,
@@ -5275,7 +5261,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
         );
         add!("softmax", kernels::SOFTMAX_SRC, ["softmax_f32"]);
     }
-    if matches!(arch, "gfx1201" | "gfx1100") {
+    if matches!(arch, "gfx1201" | "gfx1200" | "gfx1100") {
         add!(
             "gemv_mq4g256v2_residual_sigmoid_scaled_k512",
             kernels::GEMV_MQ4G256V2_RESIDUAL_SIGMOID_SCALED_K512_SRC,
@@ -5292,7 +5278,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             ["repeat_interleave_qk_f32_batched"]
         );
     }
-    if matches!(arch, "gfx1201" | "gfx1151") {
+    if matches!(arch, "gfx1201" | "gfx1200" | "gfx1151") {
         add!(
             "gemv_mq4g256v2_moe_gate_up_k8_indexed",
             kernels::GEMV_MQ4G256V2_MOE_GATE_UP_K8_INDEXED_SRC,
@@ -5356,7 +5342,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             ["moe_router_softmax_topk_k8_wave64_exact"]
         );
     }
-    if arch == "gfx1201" {
+    if matches!(arch, "gfx1201" | "gfx1200") {
         // Qwen4 35B-A3B one-row decode gate/up at M=1024, K=2048: the same body
         // as the gfx1100 nolds arm (no LDS x staging, no barrier).
         add!(
@@ -5814,7 +5800,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
     // arch gate on the RDNA wave32 MoE routes.
     // `default_route_entries` carries the module without the batched symbol
     // (gfx1151/gfx1201); the same-source twin here supersedes it in the corpus.
-    if matches!(arch, "gfx1100" | "gfx1151" | "gfx1201") {
+    if matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200") {
         add!(
             "gemv_hfq4g256_residual_scaled",
             kernels::GEMV_HFQ4G256_RESIDUAL_SCALED_SRC,
@@ -5891,7 +5877,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
     // Coverage batch D (ClassifyOther / ClassifyGemm; every module's launcher
     // sink, source constant and symbol are the ones named below, symbol ==
     // module unless noted). RDNA-core arches only.
-    if matches!(arch, "gfx1100" | "gfx1151" | "gfx1201") {
+    if matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200") {
         // Sampled DFlash: sampling.rs
         // `batched_categorical_sample_f32` / `chain_accept_spec_f32`.
         add!(
@@ -6041,7 +6027,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             ["gemm_hfq4g256_moe_grouped_wmma_k2"]
         );
     }
-    if arch == "gfx1201" {
+    if matches!(arch, "gfx1201" | "gfx1200") {
         // Discovery batch R11 (cell R11, hold frj-disc-r11-v2-01, 27B mq4
         // DFlash) and R13 (frj-disc-r13-v2-01, 27B mq4 AR): the non-slab AWQ
         // IU4 prefill producers (exact gfx1201, slab off), the
@@ -6312,7 +6298,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             ["softmax_temp_batched_f32", "softmax_temp_topp_batched_f32"]
         );
     }
-    if matches!(arch, "gfx1151" | "gfx1201") {
+    if matches!(arch, "gfx1151" | "gfx1201" | "gfx1200") {
         add!(
             "gemv_hfq4g256_residual_mq6v2",
             kernels::GEMV_MQ6G256V2_RESIDUAL_SRC,
@@ -6465,7 +6451,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
     // n=1 / `HIPFIRE_FP16=0` fallback of `K::GemmHfq6G256Residual`) and the
     // DFlash F32 draft-weight batched GEMM (`gemm_f32_batched`,
     // hipfire-runtime dflash.rs `DType::F32` arm); no arch gate.
-    if matches!(arch, "gfx1100" | "gfx1151" | "gfx1201") {
+    if matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200") {
         add!(
             "gemm_hfq6g256_residual",
             kernels::GEMM_HFQ6G256_RESIDUAL_SRC,
@@ -6549,7 +6535,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
     // `_masked` / windowed callers, attention.rs `launch_asym_flash_batched`);
     // gfx1100 carries it above. Source goes through `ensure_fwht_kv_kernel`'s
     // strip-and-prepend, i.e. `assemble_asym`.
-    if matches!(arch, "gfx1151" | "gfx1201" | "gfx1030") {
+    if matches!(arch, "gfx1151" | "gfx1201" | "gfx1200" | "gfx1030") {
         add!(
             "attention_flash_q8_0_tile_batched",
             assemble_asym(kernels::ATTENTION_FLASH_Q8_0_TILE_BATCHED_SRC),
@@ -6613,7 +6599,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             ["gemm_mixed_moe_grouped_wmma_k2"]
         );
     }
-    if arch == "gfx1201" {
+    if matches!(arch, "gfx1201" | "gfx1200") {
         add!(
             "gemm_qkv_q8_0_wmma_gfx12",
             kernels::GEMM_QKV_Q8_0_WMMA_GFX12_SRC,
@@ -6756,7 +6742,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             ["gemv_hfq4g256_residual_rt_low_gfx1151"]
         );
     }
-    if arch == "gfx1201" {
+    if matches!(arch, "gfx1201" | "gfx1200") {
         add!(
             "gemm_f16_wmma_mb8_gfx12",
             kernels::GEMM_F16_WMMA_MB8_GFX12_SRC,
@@ -6960,7 +6946,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             ["rotate_x_mq_awq_i4"]
         );
     }
-    if matches!(arch, "gfx1100" | "gfx1151" | "gfx1201") {
+    if matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200") {
         add!(
             "gemm_mq4g128v2_multirow_gfx1151",
             kernels::GEMM_MQ4G128V2_MULTIROW_GFX1151_SRC,
@@ -6986,7 +6972,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
         );
         // `k8all` is requested only by the exact-gfx1151 DeepSeek4 K=2048 route
         // (gemv.rs:21118-21125, `deepseek4_gfx1151_route && is_gfx1151() && k == 2048`).
-        if matches!(arch, "gfx1100" | "gfx1201") {
+        if matches!(arch, "gfx1100" | "gfx1201" | "gfx1200") {
             add!(
                 "gemv_mq2g256_lloyd_moe_down_indexed",
                 kernels::GEMV_MQ2G256_LLOYD_MOE_DOWN_INDEXED_SRC,
@@ -7014,7 +7000,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             ["gemv_mq3g256_lloyd_moe_down_residual_scaled_k8_indexed"]
         );
     }
-    if matches!(arch, "gfx1151" | "gfx1201") {
+    if matches!(arch, "gfx1151" | "gfx1201" | "gfx1200") {
         add!(
             "gemv_hfq3g256",
             kernels::GEMV_HFQ3G256_SRC,
@@ -7110,7 +7096,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
     }
     // Sampled DFlash host-accept fallback on gfx1201 (the device accept path
     // is the default there; `dflash_target_rows_into` is the host fallback).
-    if arch == "gfx1201" {
+    if matches!(arch, "gfx1201" | "gfx1200") {
         add!(
             "sampled_rows_compact",
             crate::sampled_rows_compact::SAMPLED_ROWS_COMPACT_SRC,
@@ -7545,7 +7531,7 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
             ]
         );
     }
-    if arch == "gfx1201" {
+    if matches!(arch, "gfx1201" | "gfx1200") {
         add!(
             "gemm_qkv_mq4g256v2_wmma_gfx1201_bt",
             kernels::GEMM_QKV_MQ4G256V2_WMMA_GFX1201_BT_SRC,
@@ -7751,7 +7737,7 @@ pub fn default_route_entries(
         };
     }
     let rdna3 = matches!(arch, "gfx1100" | "gfx1151");
-    if matches!(arch, "gfx1100" | "gfx1151" | "gfx1201") {
+    if matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200") {
         // MoE routing and expert GEMVs shared by the three MQ4R programs.
         add!(
             "gated_delta_net_q8_compact2_b2",
@@ -7769,7 +7755,7 @@ pub fn default_route_entries(
             ["moe_down_combine_k8_batched"]
         ); // moe.rs:41
     }
-    if matches!(arch, "gfx1151" | "gfx1201") {
+    if matches!(arch, "gfx1151" | "gfx1201" | "gfx1200") {
         add!(
             "gemv_hfq4g256_moe_gate_up_indexed",
             kernels::GEMV_HFQ4G256_MOE_GATE_UP_INDEXED_SRC,
@@ -8099,7 +8085,7 @@ pub fn railgun_entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>
         .find(|&candidate| candidate == arch)
         .ok_or_else(|| RegistryError::UnsupportedArch(arch.to_owned()))?;
     let mut entries = Vec::new();
-    if matches!(arch, "gfx1100" | "gfx1151" | "gfx1201") {
+    if matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200") {
         entries.push(entry(
             arch,
             "railgun_copy",
@@ -8119,7 +8105,7 @@ pub fn railgun_entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>
     // selector: a node of the window program, JIT-loaded by
     // `Gpu::ensure_dflash_selector_greedy_exact`. The window refuses any node
     // whose exact object has no corpus record, so it is inventoried here.
-    if arch == "gfx1201" {
+    if matches!(arch, "gfx1201" | "gfx1200") {
         entries.push(entry(
             arch,
             crate::dflash_selector::DFLASH_SELECTOR_GREEDY_EXACT_MODULE,
@@ -8334,6 +8320,18 @@ pub fn native_object_entries(arch: &str) -> Result<Vec<NativeObject>, RegistryEr
             symbols: &[
                 "gated_delta_net_vector_serial_f32_pm_gfx1201",
                 "causal_conv_depthwise_silu_rows_f32_pm_gfx1201",
+            ],
+        });
+    }
+    if arch == "gfx1200" {
+        out.push(NativeObject {
+            arch,
+            module: "gated_delta_vector_pm_gfx1200",
+            image: kernels::GATED_DELTA_VECTOR_PM_GFX1200,
+            image_sha256: kernels::GATED_DELTA_VECTOR_PM_GFX1200_SHA256.trim(),
+            symbols: &[
+                "gated_delta_net_vector_serial_f32_pm_gfx1200",
+                "causal_conv_depthwise_silu_rows_f32_pm_gfx1200",
             ],
         });
     }
@@ -9793,7 +9791,7 @@ fn route_corpus(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regis
     let mut all = entries(arch, extra_flags)?;
     all.extend(default_route_entries(arch, extra_flags)?);
     let arch = all.first().map(|e| e.arch).unwrap_or("");
-    if arch == "gfx1201" {
+    if matches!(arch, "gfx1201" | "gfx1200") {
         // `softmax_temp_topp_batched` (norm.rs `softmax_temp_topp_batched_into_f32`,
         // MTP temperature verify), the VMM exact route's KV write / row-batched
         // flash decode, the rows twins and the segment twin are all in the
@@ -10700,6 +10698,12 @@ fn wide_twin_mq4_image(
             kernels::MQ4_ROWS_X4_PM_GFX1100,
             &["gemv_mq4g256v2_rows_x4_t8_pm_gfx1100"],
         )),
+        "gfx1200" => Some((
+            3,
+            "mq4_rows_x4_pm_gfx1200",
+            kernels::MQ4_ROWS_X4_PM_GFX1200,
+            &["gemv_mq4g256v2_rows_x4_t8_pm_gfx1200"],
+        )),
         _ => None,
     }
 }
@@ -10736,6 +10740,16 @@ pub(crate) fn legacy_mq4_rowtile_image(
                 "gemv_mq4g128v2_moe_down_top10_indexed_batched_expanded_t8_pm_gfx1201",
             ],
         )),
+        "gfx1200" => Some((
+            2,
+            "legacy_mq4_rowtiles_pm_gfx1200",
+            kernels::LEGACY_MQ4_ROWTILES_PM_GFX1200,
+            kernels::LEGACY_MQ4_ROWTILES_PM_GFX1200_SHA256,
+            &[
+                "gemv_mq4g256v2_moe_gate_up_top10_indexed_batched_t8_pm_gfx1200",
+                "gemv_mq4g128v2_moe_down_top10_indexed_batched_expanded_t8_pm_gfx1200",
+            ],
+        )),
         _ => None,
     }
 }
@@ -10760,14 +10774,14 @@ fn with_wide_twin_symbols(
 }
 
 /// Merged symbols retain every narrow export already selected by the walk.
-static WIDE_TWIN_MQ4_MERGED: [std::sync::OnceLock<Vec<&'static str>>; 3] =
-    [const { std::sync::OnceLock::new() }; 3];
-/// gfx1151 lane/BF16, gfx1201 MQ6/BF16 and gfx1100 lane/BF16 PM modules.
-static WIDE_TWIN_PM_MERGED: [std::sync::OnceLock<Vec<&'static str>>; 6] =
-    [const { std::sync::OnceLock::new() }; 6];
+static WIDE_TWIN_MQ4_MERGED: [std::sync::OnceLock<Vec<&'static str>>; 4] =
+    [const { std::sync::OnceLock::new() }; 4];
+/// gfx1151 lane/BF16, gfx1201 MQ6/BF16, gfx1100 lane/BF16, and gfx1200 MQ6/BF16 PM modules.
+static WIDE_TWIN_PM_MERGED: [std::sync::OnceLock<Vec<&'static str>>; 8] =
+    [const { std::sync::OnceLock::new() }; 8];
 /// Initialization merges the runtime walked symbol list, not a fixed list.
-static LEGACY_MQ4_ROWTILE_MERGED: [std::sync::OnceLock<Vec<&'static str>>; 2] =
-    [const { std::sync::OnceLock::new() }; 2];
+static LEGACY_MQ4_ROWTILE_MERGED: [std::sync::OnceLock<Vec<&'static str>>; 3] =
+    [const { std::sync::OnceLock::new() }; 3];
 
 /// Add `extra` to the embedded `module`'s planned symbols, or plan the module.
 fn plan_wide_embedded(
@@ -10804,10 +10818,14 @@ fn add_wide_twin_entries(arch: &str, planned: &mut Vec<PlannedKernel>) {
 /// decode geometries, fused read-up and prefill dequant exports. Not planned without the sidecar
 /// or off exact gfx1201, so those loads never load the module.
 fn add_hc8_entries(input: &RouteKernelInput<'_>, planned: &mut Vec<PlannedKernel>) {
-    if input.hc8_sidecar && input.arch == "gfx1201" && input.flags.qwen4_hc8_enabled() {
+    if input.hc8_sidecar
+        && matches!(input.arch, "gfx1201" | "gfx1200")
+        && input.flags.qwen4_hc8_enabled()
+    {
+        let (module, image) = crate::hc8::object_for_arch(&input.arch);
         planned.push(PlannedKernel::Embedded {
-            module: crate::hc8::MODULE,
-            image: crate::hc8::IMAGE,
+            module,
+            image,
             radiowave_json: None,
             symbols: &crate::hc8::ROUTE_SYMBOLS,
         });
@@ -10898,6 +10916,35 @@ fn add_rowtile_entries(
                 plan_wide_embedded(planned, &WIDE_TWIN_PM_MERGED[slot], module, image, symbols);
             }
         }
+    } else if arch == "gfx1200" {
+        const MQ6_GFX1200_ROWTILE_SYMBOLS: [&str; 2] = [
+            "gemv_mq6g256v2_rows_t8_pm_gfx1200",
+            "gemv_mq6g256v2_rows_x4_t8_pm_gfx1200",
+        ];
+        const BF16_GFX1200_ROWTILE_SYMBOLS: [&str; 2] = [
+            "gemv_bf16_xf32_rows_x4_t8_pm_gfx1200",
+            "gemv_bf16_xf32_k4_rows_t8_pm_gfx1200",
+        ];
+        for (family, slot, module, image, symbols) in [
+            (
+                WideTwinFamily::Mq6,
+                6,
+                "lane_rows_mq6_pm_gfx1200",
+                kernels::LANE_ROWS_MQ6_PM_GFX1200,
+                MQ6_GFX1200_ROWTILE_SYMBOLS.as_slice(),
+            ),
+            (
+                WideTwinFamily::Bf16,
+                7,
+                "lane_rows_bf16_pm_gfx1200",
+                kernels::LANE_ROWS_BF16_PM_GFX1200,
+                BF16_GFX1200_ROWTILE_SYMBOLS.as_slice(),
+            ),
+        ] {
+            if enabled(family) {
+                plan_wide_embedded(planned, &WIDE_TWIN_PM_MERGED[slot], module, image, symbols);
+            }
+        }
     } else if arch == "gfx1100" {
         static LANE_SYMBOLS: std::sync::LazyLock<[Vec<&str>; 4]> = std::sync::LazyLock::new(|| {
             [
@@ -10935,15 +10982,17 @@ fn add_rowtile_entries(
 }
 
 fn rowtile_planner_entry(arch: &str) -> Option<PlannedKernel> {
-    static SYMBOLS: [&[&str]; 3] = [
+    static SYMBOLS: [&[&str]; 4] = [
         &["qwen4_slab_union_plan_t8_pm_gfx1151"],
         &["qwen4_slab_union_plan_t8_pm_gfx1201"],
         &["qwen4_slab_union_plan_t8_pm_gfx1100"],
+        &["qwen4_slab_union_plan_t8_pm_gfx1200"],
     ];
     let slot = match arch {
         "gfx1151" => 0,
         "gfx1201" => 1,
         "gfx1100" => 2,
+        "gfx1200" => 3,
         _ => return None,
     };
     let (module, image) = crate::slab_moe::slab_rowtile_planner(arch)?;
@@ -14226,7 +14275,7 @@ mod tests {
             assert!(raon_entries(arch, "").unwrap().is_empty(), "{arch}");
         }
         assert!(matches!(
-            raon_entries("gfx1200", ""),
+            raon_entries("gfx1101", ""),
             Err(RegistryError::UnsupportedArch(_))
         ));
     }
@@ -14251,10 +14300,11 @@ mod tests {
         assert!(crate::pm_decode_twins::pm_decode_module("gfx1201", true, n.module).is_none());
         for arch in SUPPORTED_ARCHES
             .iter()
-            .filter(|a| !matches!(**a, "gfx1201" | "gfx1100"))
+            .filter(|a| !matches!(**a, "gfx1201" | "gfx1200" | "gfx1100"))
         {
             assert!(native_object_entries(arch).unwrap().is_empty(), "{arch}");
         }
+        assert_eq!(native_object_entries("gfx1200").unwrap().len(), 1);
         // The 7900 XTX loads its own pinned twin of the same RDA / conv kernels.
         let xtx = native_object_entries("gfx1100").unwrap();
         assert_eq!(xtx.len(), 1);
@@ -15746,9 +15796,9 @@ mod tests {
     fn entry_predefs(arch: &str, flags: &[String]) -> Vec<(String, String)> {
         let mut v: Vec<(String, String)> = vec![("__HIP_DEVICE_COMPILE__".into(), "1".into())];
         let (iso, fam) = match arch {
-            "gfx1100" | "gfx1151" | "gfx1201" => (
+            "gfx1100" | "gfx1151" | "gfx1200" | "gfx1201" => (
                 arch,
-                if arch == "gfx1201" {
+                if matches!(arch, "gfx1200" | "gfx1201") {
                     "__GFX12__"
                 } else {
                     "__GFX11__"

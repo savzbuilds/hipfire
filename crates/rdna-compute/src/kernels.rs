@@ -12572,3 +12572,68 @@ pub const QWEN4_MOE_EP_A8_ROT_SRC: &str = concat!(
     include_str!("../../../kernels/src/qwen4_moe_ep_a8.gfx12.hip"),
     include_str!("../../../kernels/src/qwen4_moe_ep_a8_rot.gfx12.hip")
 );
+
+// ---------------------------------------------------------------------------
+// Fork additions: gfx1200 (Navi 44) embedded PeaceMaker images
+// ---------------------------------------------------------------------------
+
+pub const QWEN4_MOE_IU4_SYM_P_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/qwen4_moe_iu4_sym_p_pm_gfx1200.hxaco");
+pub const QWEN4_MOE_DOWN_GP_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/qwen4_moe_down_gp_pm_gfx1200.hxaco");
+pub const QWEN4_MOE_DOWN_GP_P_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/qwen4_moe_down_gp_p_pm_gfx1200.hxaco");
+pub const QSA_GATHER_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/qsa_gather_pm_gfx1200.hxaco");
+pub const DFLASH_SAMPLED_ACCEPT_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/dflash_sampled_accept_pm_gfx1200.hxaco");
+pub const SPEC_SAMPLING_ROWS_PARALLEL_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/spec_sampling_rows_parallel_pm_gfx1200.hxaco");
+pub const SPEC_ACCEPT_ORDERED_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/spec_accept_ordered_pm_gfx1200.hxaco");
+pub const QWEN4_MQ6_X4_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/qwen4_mq6_x4_pm_gfx1200.hxaco");
+pub const GEMM_MQ6G256V2_MMQ_I8_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/gemm_mq6g256v2_mmq_i8_pm_gfx1200.hxaco");
+pub const MQ4_ROWS_X4_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/mq4_rows_x4_pm_gfx1200.hxaco");
+pub const MQ4_ROWS_X4_PM_GFX1200_SHA256: &str =
+    include_str!("../../../kernels/mq4_rows_x4_pm_gfx1200.hxaco.sha256");
+pub const LANE_ROWS_MQ6_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/lane_rows_mq6_pm_gfx1200.hxaco");
+pub const LANE_ROWS_MQ6_PM_GFX1200_SHA256: &str =
+    include_str!("../../../kernels/lane_rows_mq6_pm_gfx1200.hxaco.sha256");
+pub const LANE_ROWS_BF16_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/lane_rows_bf16_pm_gfx1200.hxaco");
+pub const LANE_ROWS_BF16_PM_GFX1200_SHA256: &str =
+    include_str!("../../../kernels/lane_rows_bf16_pm_gfx1200.hxaco.sha256");
+pub const QWEN4_SLAB_UNION_PLAN_T8_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/qwen4_slab_union_plan_t8_pm_gfx1200.hxaco");
+pub const QWEN4_SLAB_UNION_PLAN_T8_PM_GFX1200_SHA256: &str =
+    include_str!("../../../kernels/qwen4_slab_union_plan_t8_pm_gfx1200.hxaco.sha256");
+pub const LEGACY_MQ4_ROWTILES_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/legacy_mq4_rowtiles_pm_gfx1200.hxaco");
+pub const LEGACY_MQ4_ROWTILES_PM_GFX1200_SHA256: &str =
+    include_str!("../../../kernels/legacy_mq4_rowtiles_pm_gfx1200.hxaco.sha256");
+pub const GATED_DELTA_VECTOR_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/gated_delta_vector_pm_gfx1200.hxaco");
+pub const GATED_DELTA_VECTOR_PM_GFX1200_SHA256: &str =
+    include_str!("../../../kernels/gated_delta_vector_pm_gfx1200.hxaco.sha256");
+pub const MQ4_VERIFY_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/mq4_verify_pm_gfx1200.hxaco");
+pub const MQ4_FP8_VERIFY_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/mq4_fp8_verify_pm_gfx1200.hxaco");
+pub const QWEN4_EP_OWNER_ASSIGN_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/qwen4_ep_owner_assign_pm_gfx1200.hxaco");
+pub const QWEN4_EP_OWNER_ASSIGN_PINNED_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/qwen4_ep_owner_assign_pinned_pm_gfx1200.hxaco");
+pub const EP_TILE_PULL_N8_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/ep_gather_grouped_rows_by_tile_owner_n8_pm_gfx1200.hxaco");
+pub const MOE_SLOT_OPS_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/moe_slot_ops_pm_gfx1200.hxaco");
+pub const MOE_SLOT_OPS_V2_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/moe_slot_ops_v2_pm_gfx1200.hxaco");
+pub const MOE_ROTATE_I4_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/moe_rotate_i4_pm_gfx1200.hxaco");
+pub const ARGMAX_REGRID_PM_GFX1200: &[u8] =
+    include_bytes!("../../../kernels/argmax_regrid_pm_gfx1200.hxaco");

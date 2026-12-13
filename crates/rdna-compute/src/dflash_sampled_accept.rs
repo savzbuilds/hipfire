@@ -44,7 +44,7 @@ const DFLASH_ACCEPT_PM_MAX_PROBS_BYTES: u64 = 1 << 32;
 /// gfx1201 only; there is no hipcc production fallback (the hipcc kernel is the
 /// retained oracle of [`Gpu::dflash_sampled_accept_sparse_q_f32_hip_oracle`]).
 pub fn dflash_accept_pm_arch(arch: &str) -> bool {
-    arch == "gfx1201"
+    matches!(arch, "gfx1201" | "gfx1200")
 }
 
 /// The builder kernel's shape contract: at least one proposed row and one
@@ -576,12 +576,21 @@ impl Gpu {
                         "n {n} x vocab {vocab} outside the builder kernel's 32-bit probs extent"
                     )));
                 }
-                self.ensure_embedded_kernel(
-                    DFLASH_SAMPLED_ACCEPT_PM_MODULE,
-                    crate::kernels::DFLASH_SAMPLED_ACCEPT_PM_GFX1201,
-                    DFLASH_SAMPLED_ACCEPT_PM_SYMBOL,
-                )?;
-                DFLASH_SAMPLED_ACCEPT_PM_SYMBOL
+                let (pm_mod, pm_img, pm_sym) = if self.arch == "gfx1200" {
+                    (
+                        "dflash_sampled_accept_pm_gfx1200",
+                        crate::kernels::DFLASH_SAMPLED_ACCEPT_PM_GFX1200,
+                        "dflash_sampled_accept_sparse_q_f32_pm_gfx1200",
+                    )
+                } else {
+                    (
+                        DFLASH_SAMPLED_ACCEPT_PM_MODULE,
+                        crate::kernels::DFLASH_SAMPLED_ACCEPT_PM_GFX1201,
+                        DFLASH_SAMPLED_ACCEPT_PM_SYMBOL,
+                    )
+                };
+                self.ensure_embedded_kernel(pm_mod, pm_img, pm_sym)?;
+                pm_sym
             }
             AcceptKernel::HipOracle => {
                 self.ensure_kernel(

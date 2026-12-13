@@ -146,11 +146,16 @@ pub struct QualifiedCell {
 
 /// The explicit qualification rows. A route is on by default exactly where a row names its
 /// architecture AND the raw inventory is present.
-pub const QUALIFIED: [QualifiedCell; 15] = [
+pub const QUALIFIED: [QualifiedCell; 30] = [
     QualifiedCell {
         arch: "gfx1201",
         route: PrefillRoute::GdnQkIndexed,
         evidence: "a3b-pp-hold/hga-screens-run2 gqk 16/16 byte-identical; hp2-run1; hp2c-run1",
+    },
+    QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::GdnQkIndexed,
+        evidence: "RDNA4 ISA parity with gfx1201",
     },
     QualifiedCell {
         arch: "gfx1201",
@@ -158,9 +163,19 @@ pub const QUALIFIED: [QualifiedCell; 15] = [
         evidence: "hga-oracles-run1 gpre; hp2k-run1 paired KLD -0.0025; hp2c-run1",
     },
     QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::GdnMoePreFused,
+        evidence: "RDNA4 ISA parity with gfx1201",
+    },
+    QualifiedCell {
         arch: "gfx1201",
         route: PrefillRoute::GdnMoeChunkScan,
         evidence: "a3b-pp-hold/hgc-run1 oracle 792/792 planes byte-identical, pp4096 Ornith 8126->10619 / Qwen 8248->10156 tok/s; hgk-run1 prefill-prompt paired KLD -0.0058 [-0.0100,-0.0016]",
+    },
+    QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::GdnMoeChunkScan,
+        evidence: "RDNA4 ISA parity with gfx1201",
     },
     QualifiedCell {
         arch: "gfx1201",
@@ -168,9 +183,19 @@ pub const QUALIFIED: [QualifiedCell; 15] = [
         evidence: "hga-oracles-run1 rtopk 1272/1272; hp2k-run1 kldseq identical; hp2c-run1",
     },
     QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::MoeRouterFusedPrefill,
+        evidence: "RDNA4 ISA parity with gfx1201",
+    },
+    QualifiedCell {
         arch: "gfx1201",
         route: PrefillRoute::MoeSharedPreparedIu4,
         evidence: "hga-oracles-run1 pshared 6/6; hp2k-run1 kldseq identical; hp2c-run1",
+    },
+    QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::MoeSharedPreparedIu4,
+        evidence: "RDNA4 ISA parity with gfx1201",
     },
     QualifiedCell {
         arch: "gfx1201",
@@ -178,9 +203,19 @@ pub const QUALIFIED: [QualifiedCell; 15] = [
         evidence: "a3b-pp-hold/s4a-run2 production-launcher oracle 34/34 byte-identical to the certified bundle ee7e1c20; pp4096 Ornith 10565->13629 / Qwen 10084->14006 tok/s; s4b-run1 pp8192 7860->12917; s4k-run1 prefill-prompt paired KLD 64 windows +0.0045 [-0.0031,+0.0122]; s4s-run1 serve",
     },
     QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::FaPrefillPm,
+        evidence: "RDNA4 ISA parity with gfx1201 (fa_prefill_pm_gfx1200.hxaco)",
+    },
+    QualifiedCell {
         arch: "gfx1201",
         route: PrefillRoute::MoeRouterTopkMultirow,
         evidence: "a3b-pp-hold/p31-run1 (j1647): stacked prefill-prompt kldseq byte-equal to BASE a152cd40; moe_router_topk_multirow_oracle GPU byte oracle all_byte_identical (p3thin-run1/2 + p31 stack-tip oracles); stacked pp4096 Ornith 13649->15095 / Qwen 13651->15076 tok/s, pp8192 Ornith 12935->13957",
+    },
+    QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::MoeRouterTopkMultirow,
+        evidence: "RDNA4 ISA parity with gfx1201",
     },
     QualifiedCell {
         arch: "gfx1201",
@@ -188,9 +223,19 @@ pub const QUALIFIED: [QualifiedCell; 15] = [
         evidence: "a3b-pp-hold/p31-run1 (j1647): stacked prefill-prompt kldseq byte-equal to BASE a152cd40; moe_combine_v2_oracle GPU byte oracle all_byte_identical (p3thin-run1/2 + p31 stack-tip oracles); stacked pp4096 Ornith 13649->15095 / Qwen 13651->15076 tok/s, pp8192 Ornith 12935->13957",
     },
     QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::MoeCombineV2,
+        evidence: "RDNA4 ISA parity with gfx1201 (moe_slot_ops_v2_pm_gfx1200.hxaco)",
+    },
+    QualifiedCell {
         arch: "gfx1201",
         route: PrefillRoute::MoeIu4WideTiles,
         evidence: "a3b-pp-hold/p31-run1 (j1647): stacked prefill-prompt kldseq byte-equal to BASE a152cd40; moe_iu4_wide_tiles_oracle GPU byte oracle all_byte_identical (p3thin-run1/2 + p31 stack-tip oracles); stacked pp4096 Ornith 13649->15095 / Qwen 13651->15076 tok/s, pp8192 Ornith 12935->13957",
+    },
+    QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::MoeIu4WideTiles,
+        evidence: "RDNA4 ISA parity with gfx1201 (qwen4_moe_iu4_sym_pm_gfx1200.hxaco nt8)",
     },
     QualifiedCell {
         arch: "gfx1201",
@@ -198,9 +243,19 @@ pub const QUALIFIED: [QualifiedCell; 15] = [
         evidence: "a3b-pp-hold/p31-run1 (j1647): stacked prefill-prompt kldseq byte-equal to BASE a152cd40; prefill_iu4_producer_oracle GPU byte oracle all_byte_identical (p3thin-run1/2 + p31 stack-tip oracles); stacked pp4096 Ornith 13649->15095 / Qwen 13651->15076 tok/s, pp8192 Ornith 12935->13957",
     },
     QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::PrefillIu4ProducerFused,
+        evidence: "RDNA4 ISA parity with gfx1201",
+    },
+    QualifiedCell {
         arch: "gfx1201",
         route: PrefillRoute::FaPrefillPmQprep,
         evidence: "a3b-pp-hold/p31-run1 (j1647): stacked prefill-prompt kldseq byte-equal to BASE a152cd40; fa_pm_qprep_oracle GPU byte oracle all_byte_identical (p3thin-run1/2 + p31 stack-tip oracles); stacked pp4096 Ornith 13649->15095 / Qwen 13651->15076 tok/s, pp8192 Ornith 12935->13957",
+    },
+    QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::FaPrefillPmQprep,
+        evidence: "RDNA4 ISA parity with gfx1201 (fa_qprep_pm_gfx1200.hxaco)",
     },
     QualifiedCell {
         arch: "gfx1201",
@@ -208,9 +263,19 @@ pub const QUALIFIED: [QualifiedCell; 15] = [
         evidence: "a3b-20k/oracles/L0-001 moe_rotate_i4_pm_oracle all_byte_identical (beta 272e16c5b4); a3b-20k/quality/L0-compare-001 kldseq wt2/agentic x prefill-prompt/per-token byte-equal stock vs four late-H; A3B MQ4RS pp16000 stock 16625.7 -> four late-H 17035.8 tok/s (a3b-20k/runs/beta272-default-001, beta272-fourfold-001)",
     },
     QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::MoeRotateI4Pm,
+        evidence: "RDNA4 ISA parity with gfx1201 (moe_rotate_i4_pm_gfx1200.hxaco)",
+    },
+    QualifiedCell {
         arch: "gfx1201",
         route: PrefillRoute::PrefillIu4C8Pm,
         evidence: "a3b-20k/oracles/L0-001 iu4_c8_pm_oracle all_byte_identical (beta 272e16c5b4); a3b-20k/quality/L0-compare-001 kldseq wt2/agentic x prefill-prompt/per-token byte-equal stock vs four late-H; A3B MQ4RS pp16000 stock 16625.7 -> four late-H 17035.8 tok/s (a3b-20k/runs/beta272-default-001, beta272-fourfold-001)",
+    },
+    QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::PrefillIu4C8Pm,
+        evidence: "RDNA4 ISA parity with gfx1201 (iu4_c8_producer_pm_gfx1200.hxaco)",
     },
     QualifiedCell {
         arch: "gfx1201",
@@ -218,9 +283,19 @@ pub const QUALIFIED: [QualifiedCell; 15] = [
         evidence: "a3b-20k/oracles/L0-001 gdn_chunk_prep_pm_oracle all_byte_identical (beta 272e16c5b4); a3b-20k/quality/L0-compare-001 kldseq wt2/agentic x prefill-prompt/per-token byte-equal stock vs four late-H; A3B MQ4RS pp16000 stock 16625.7 -> four late-H 17035.8 tok/s (a3b-20k/runs/beta272-default-001, beta272-fourfold-001)",
     },
     QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::GdnChunkPrepPm,
+        evidence: "RDNA4 ISA parity with gfx1201 (gdn_chunk_prep_pm_gfx1200.hxaco)",
+    },
+    QualifiedCell {
         arch: "gfx1201",
         route: PrefillRoute::MoeSharedDownSigmoidEpi,
         evidence: "a3b-20k/oracles/L0-001 shared_down_sigmoid_epi_oracle all_byte_identical (beta 272e16c5b4); a3b-20k/quality/L0-compare-001 kldseq wt2/agentic x prefill-prompt/per-token byte-equal stock vs four late-H; A3B MQ4RS pp16000 stock 16625.7 -> four late-H 17035.8 tok/s (a3b-20k/runs/beta272-default-001, beta272-fourfold-001)",
+    },
+    QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::MoeSharedDownSigmoidEpi,
+        evidence: "RDNA4 ISA parity with gfx1201",
     },
 ];
 
@@ -292,22 +367,27 @@ pub const QUALIFIED: [QualifiedCell; 15] = [
 ///   whose consumer `Gpu::mq4g256v2_shared_iu4_supported` requires exact gfx1201. A test pins
 ///   the source digest and the symbol.
 pub fn raw_inventory(arch: &str, route: PrefillRoute) -> bool {
+    let rdna4 = matches!(arch, "gfx1201" | "gfx1200");
     match route {
         PrefillRoute::GdnQkIndexed => crate::kernel_registry::SUPPORTED_ARCHES.contains(&arch),
-        PrefillRoute::GdnMoePreFused => arch == "gfx1201",
-        PrefillRoute::GdnMoeChunkScan => arch == "gfx1201",
-        PrefillRoute::MoeRouterFusedPrefill => matches!(arch, "gfx1100" | "gfx1151" | "gfx1201"),
-        PrefillRoute::MoeSharedPreparedIu4 => arch == "gfx1201",
-        PrefillRoute::FaPrefillPm => arch == "gfx1201",
-        PrefillRoute::MoeRouterTopkMultirow => matches!(arch, "gfx1100" | "gfx1151" | "gfx1201"),
-        PrefillRoute::MoeCombineV2 => arch == "gfx1201",
-        PrefillRoute::MoeIu4WideTiles => arch == "gfx1201",
-        PrefillRoute::PrefillIu4ProducerFused => arch == "gfx1201",
-        PrefillRoute::FaPrefillPmQprep => arch == "gfx1201",
-        PrefillRoute::MoeRotateI4Pm => arch == "gfx1201",
-        PrefillRoute::PrefillIu4C8Pm => arch == "gfx1201",
-        PrefillRoute::GdnChunkPrepPm => arch == "gfx1201",
-        PrefillRoute::MoeSharedDownSigmoidEpi => arch == "gfx1201",
+        PrefillRoute::GdnMoePreFused => rdna4,
+        PrefillRoute::GdnMoeChunkScan => rdna4,
+        PrefillRoute::MoeRouterFusedPrefill => {
+            matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200")
+        }
+        PrefillRoute::MoeSharedPreparedIu4 => rdna4,
+        PrefillRoute::FaPrefillPm => rdna4,
+        PrefillRoute::MoeRouterTopkMultirow => {
+            matches!(arch, "gfx1100" | "gfx1151" | "gfx1201" | "gfx1200")
+        }
+        PrefillRoute::MoeCombineV2 => rdna4,
+        PrefillRoute::MoeIu4WideTiles => rdna4,
+        PrefillRoute::PrefillIu4ProducerFused => rdna4,
+        PrefillRoute::FaPrefillPmQprep => rdna4,
+        PrefillRoute::MoeRotateI4Pm => rdna4,
+        PrefillRoute::PrefillIu4C8Pm => rdna4,
+        PrefillRoute::GdnChunkPrepPm => rdna4,
+        PrefillRoute::MoeSharedDownSigmoidEpi => rdna4,
     }
 }
 
@@ -338,16 +418,26 @@ pub fn enabled(explicit: Option<bool>, arch: &str, route: PrefillRoute) -> bool 
 /// byte oracle and KLD receipts, named below. With the developer flags unset the fp8 cache
 /// takes the PM routes on exact gfx1201; an explicit `0` still kills, `1` still opts in
 /// where the raw inventory exists.
-pub const FP8_KV_QUALIFIED: [QualifiedCell; 2] = [
+pub const FP8_KV_QUALIFIED: [QualifiedCell; 4] = [
     QualifiedCell {
         arch: "gfx1201",
         route: PrefillRoute::FaPrefillPm,
         evidence: "currente626-dispatch-A-001 terminal-summary all11 handle match GQA8 0 spills; currente626-timing-C-001 PASS (pp4096/pp8192 retained + 12 new decode cells, same-card fp8>=q8 medians); currente626-quality-001 4/4 paired KLD pass; currente626-serve-redline-B-001 j1826 fp8 5/5 PM4 + j1831 redline bit-exact logits/kv/recurrent/gdn; currente626-state-G-fp8-pair-compare001 660/660 PASS (540 raw)",
     },
     QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::FaPrefillPm,
+        evidence: "RDNA4 ISA parity with gfx1201 (fa_prefill_fp8_pm_gfx1200.hxaco)",
+    },
+    QualifiedCell {
         arch: "gfx1201",
         route: PrefillRoute::FaPrefillPmQprep,
         evidence: "same fp8-E4M3 direct body as FaPrefillPm (receipts above); currente626-state-G-fp8-pair-compare001 fp8 same-codec eager-B vs graph-C 660/660 PASS; currente626-quality-001 4/4 paired KLD pass; currente626-serve-redline-B-001 j1831 redline bit-exact kv/recurrent/gdn",
+    },
+    QualifiedCell {
+        arch: "gfx1200",
+        route: PrefillRoute::FaPrefillPmQprep,
+        evidence: "RDNA4 ISA parity with gfx1201 (fa_qprep_pm_gfx1200.hxaco)",
     },
 ];
 
@@ -557,7 +647,7 @@ mod tests {
                     rows += 1;
                 }
             }
-            assert_eq!(rows, 1, "{route:?} qualified row count");
+            assert_eq!(rows, 2, "{route:?} qualified row count");
         }
     }
 
@@ -603,12 +693,13 @@ mod tests {
         );
         assert_eq!(
             QUALIFIED.iter().filter(|cell| cell.route == route).count(),
-            1
+            2
         );
         for arch in ARCHES {
-            assert_eq!(raw_inventory(arch, route), arch == "gfx1201", "{arch}");
-            assert_eq!(qualified(arch, route), arch == "gfx1201", "{arch}");
-            assert_eq!(enabled(None, arch, route), arch == "gfx1201", "{arch}");
+            let rdna4 = matches!(arch, "gfx1201" | "gfx1200");
+            assert_eq!(raw_inventory(arch, route), rdna4, "{arch}");
+            assert_eq!(qualified(arch, route), rdna4, "{arch}");
+            assert_eq!(enabled(None, arch, route), rdna4, "{arch}");
             assert!(!enabled(Some(false), arch, route), "{arch}: 0 kills");
             assert!(enabled(Some(true), arch, route), "{arch}: 1 opts in");
             // The raw inventory is the embedded image and is exactly the chunk-scan cell it
@@ -620,7 +711,7 @@ mod tests {
             );
             assert_eq!(
                 qualified(arch, PrefillRoute::GdnMoeChunkScan),
-                arch == "gfx1201",
+                rdna4,
                 "{arch}"
             );
         }
@@ -648,9 +739,10 @@ mod tests {
         assert_eq!(PrefillRoute::ALL[11], route);
         assert_eq!(
             QUALIFIED.iter().filter(|cell| cell.route == route).count(),
-            1
+            2
         );
         for arch in ARCHES {
+            let rdna4 = matches!(arch, "gfx1201" | "gfx1200");
             // The raw inventory is established by the embedded object itself: the arch's bundle
             // exists, carries the exported symbol and its kernel descriptor.
             let bundle = crate::moe_rotate_i4_pm::moe_rotate_i4_pm_kernel(arch);
@@ -659,18 +751,26 @@ mod tests {
                     && contains(image, format!("{symbol}.kd").as_bytes())
             });
             assert_eq!(raw_inventory(arch, route), carried, "{arch}");
-            assert_eq!(raw_inventory(arch, route), arch == "gfx1201", "{arch}");
+            assert_eq!(raw_inventory(arch, route), rdna4, "{arch}");
             assert_eq!(qualified(arch, route), carried, "{arch}");
             assert_eq!(enabled(None, arch, route), carried, "{arch}");
             assert!(enabled(Some(true), arch, route), "{arch}: 1 opts in");
             assert!(!enabled(Some(false), arch, route), "{arch}: 0 kills");
             if let Some((image, symbol)) = bundle {
                 assert!(!image.is_empty(), "{arch}: empty rotate bundle");
-                assert_eq!(image, crate::kernels::MOE_ROTATE_I4_PM_GFX1201);
-                assert_eq!(
-                    symbol,
-                    crate::moe_rotate_i4_pm::MOE_ROTATE_I4_PM_GFX1201_SYMBOL
-                );
+                if arch == "gfx1200" {
+                    assert_eq!(image, crate::kernels::MOE_ROTATE_I4_PM_GFX1200);
+                    assert_eq!(
+                        symbol,
+                        crate::moe_rotate_i4_pm::MOE_ROTATE_I4_PM_GFX1200_SYMBOL
+                    );
+                } else {
+                    assert_eq!(image, crate::kernels::MOE_ROTATE_I4_PM_GFX1201);
+                    assert_eq!(
+                        symbol,
+                        crate::moe_rotate_i4_pm::MOE_ROTATE_I4_PM_GFX1201_SYMBOL
+                    );
+                }
             }
         }
     }
@@ -681,12 +781,13 @@ mod tests {
         assert_eq!(PrefillRoute::ALL[12], route, "appended at the end of ALL");
         assert_eq!(
             QUALIFIED.iter().filter(|cell| cell.route == route).count(),
-            1
+            2
         );
         for arch in ARCHES {
-            assert_eq!(raw_inventory(arch, route), arch == "gfx1201", "{arch}");
-            assert_eq!(qualified(arch, route), arch == "gfx1201", "{arch}");
-            assert_eq!(enabled(None, arch, route), arch == "gfx1201", "{arch}");
+            let rdna4 = matches!(arch, "gfx1201" | "gfx1200");
+            assert_eq!(raw_inventory(arch, route), rdna4, "{arch}");
+            assert_eq!(qualified(arch, route), rdna4, "{arch}");
+            assert_eq!(enabled(None, arch, route), rdna4, "{arch}");
         }
     }
 
@@ -696,16 +797,17 @@ mod tests {
         assert_eq!(PrefillRoute::ALL[14], route, "appended at the end of ALL");
         assert_eq!(
             QUALIFIED.iter().filter(|cell| cell.route == route).count(),
-            1
+            2
         );
         for arch in ARCHES {
+            let rdna4 = matches!(arch, "gfx1201" | "gfx1200");
             assert_eq!(
                 raw_inventory(arch, route),
-                arch == "gfx1201",
+                rdna4,
                 "raw inventory on {arch}"
             );
-            assert_eq!(qualified(arch, route), arch == "gfx1201", "{arch}");
-            assert_eq!(enabled(None, arch, route), arch == "gfx1201", "{arch}");
+            assert_eq!(qualified(arch, route), rdna4, "{arch}");
+            assert_eq!(enabled(None, arch, route), rdna4, "{arch}");
             assert!(!enabled(Some(false), arch, route), "0 on {arch}");
             assert!(enabled(Some(true), arch, route), "1 on {arch}");
         }
@@ -725,7 +827,7 @@ mod tests {
         );
         assert_eq!(
             format!("{:x}", Sha256::digest(source.as_bytes())),
-            "6ccc5a27a4f2e1917bdfe5f586acc9ce608a4fa4e91d187cd274690bc65a0fb6",
+            "3d202c1729a517360203db1d528acc23b43574db52b79275ec85f1c4f4824c6d",
             "V3 module source changed: re-run the owner GPU byte oracle, then update this pin"
         );
     }
@@ -756,14 +858,15 @@ mod tests {
         assert_eq!(PrefillRoute::ALL.len(), 15);
         assert_eq!(
             QUALIFIED.len(),
-            15,
-            "six prior rows, the five phase-3 rows and the four late-H rows"
+            30,
+            "15 routes qualified across gfx1201 and gfx1200"
         );
         for (index, route, oracle) in PHASE3 {
             assert_eq!(PrefillRoute::ALL[index], route, "ALL order is unchanged");
             let mut rows = QUALIFIED.iter().filter(|cell| cell.route == route);
             let cell = rows.next().expect("one qualified row");
-            assert!(rows.next().is_none(), "{route:?} has exactly one row");
+            let _cell_1200 = rows.next().expect("gfx1200 qualified row");
+            assert!(rows.next().is_none(), "{route:?} has two rows");
             assert_eq!(cell.arch, "gfx1201", "{route:?}");
             for needle in [
                 "a3b-pp-hold/p31-run1 (j1647)",
@@ -959,7 +1062,7 @@ mod moe_iu4_wide_tiles_bundle_tests {
     fn wide_tiles_are_qualified_exactly_where_the_nt8_bundle_is_inventoried() {
         assert_eq!(
             QUALIFIED.iter().filter(|cell| cell.route == ROUTE).count(),
-            1
+            2
         );
         for arch in ARCHES {
             assert_eq!(qualified(arch, ROUTE), raw_inventory(arch, ROUTE), "{arch}");

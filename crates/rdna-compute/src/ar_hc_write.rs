@@ -341,10 +341,10 @@ impl Gpu {
         partial: ArHcPartial,
     ) -> HipResult<()> {
         self.bind_thread()?;
-        if self.arch != "gfx1201" {
+        if !matches!(self.arch.as_str(), "gfx1201" | "gfx1200") {
             return Err(HipError::new(
                 0,
-                &format!("ar_hc_write_gfx1201 requires gfx1201, got {}", self.arch),
+                &format!("ar_hc_write_gfx1201 requires gfx1201/gfx1200, got {}", self.arch),
             ));
         }
         let src = kernels::AR_HC_WRITE_GFX1201_SRC;
@@ -699,10 +699,10 @@ impl Gpu {
         partial: ArHcPartial,
     ) -> HipResult<()> {
         self.bind_thread()?;
-        if self.arch != "gfx1201" {
+        if !matches!(self.arch.as_str(), "gfx1201" | "gfx1200") {
             return Err(HipError::new(
                 0,
-                &format!("sp_hc_rs_gfx1201 requires gfx1201, got {}", self.arch),
+                &format!("sp_hc_rs_gfx1201 requires gfx1201/gfx1200, got {}", self.arch),
             ));
         }
         let src = self.sp_hc_rs_ag_src();
@@ -712,10 +712,10 @@ impl Gpu {
     /// Resolve the all-gather kernel of `elem` before graph capture.
     pub fn ensure_sp_ag_rows_gfx1201_kernel(&mut self, elem: SpAgElem) -> HipResult<()> {
         self.bind_thread()?;
-        if self.arch != "gfx1201" {
+        if !matches!(self.arch.as_str(), "gfx1201" | "gfx1200") {
             return Err(HipError::new(
                 0,
-                &format!("sp_ag_rows_gfx1201 requires gfx1201, got {}", self.arch),
+                &format!("sp_ag_rows_gfx1201 requires gfx1201/gfx1200, got {}", self.arch),
             ));
         }
         let src = self.sp_hc_rs_ag_src();
