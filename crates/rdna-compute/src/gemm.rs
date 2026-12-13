@@ -54937,10 +54937,10 @@ impl Gpu {
         };
         let kernel = self.qwen4_moe_sym_require(what)?;
         let h = usize::from(host_mapped);
-        if grouped_plane && (!down || self.arch != "gfx1201" || kernel.tiles_per_cta[h] == 1) {
+        if grouped_plane && (!down || !self.arch_caps.is_rdna4() || kernel.tiles_per_cta[h] == 1) {
             return Err(hip_bridge::HipError::new(
                 0,
-                "qwen4_moe_sym_gemm: the grouped-position plane needs the exact-gfx1201 PM NT4/NT8 down entry",
+                "qwen4_moe_sym_gemm: the grouped-position plane needs the RDNA4 PM NT4/NT8 down entry",
             ));
         }
         if kernel.tiles_per_cta[h] == 1 {
@@ -57057,7 +57057,7 @@ mod tests {
             }
         }
         assert_eq!(descriptor_entries, 20); // 4 rows x 2 residencies x 2 kinds (incl. fork gfx1200 row)
-        // The wide-tile / host-mapped NT8 pair tables and the measured-shape stream8 entry.
+                                            // The wide-tile / host-mapped NT8 pair tables and the measured-shape stream8 entry.
         for (arch_index, arch) in ["gfx1151", "gfx1201"].into_iter().enumerate() {
             for width in 0..2 {
                 for symbol in [
@@ -58493,8 +58493,10 @@ mod route_selector_tests {
             let caps = moe_sym_caps(arch);
             for qt in REGISTRY_PAIRS {
                 let found = moe_sym_iu4_kernel(&caps, qt);
-                let expected = matches!(arch, "gfx1100" | "gfx1150" | "gfx1151" | "gfx1201" | "gfx1200")
-                    && qt == QT_MQ4_XTS;
+                let expected = matches!(
+                    arch,
+                    "gfx1100" | "gfx1150" | "gfx1151" | "gfx1201" | "gfx1200"
+                ) && qt == QT_MQ4_XTS;
                 assert_eq!(found.is_some(), expected, "{arch} {qt:?}");
                 if let Some(row) = found {
                     assert_eq!((row.arch, row.qt), (arch, qt));
