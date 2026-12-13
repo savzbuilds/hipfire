@@ -4414,21 +4414,31 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
         );
         add!(
             "qwen4_moe_scatter_stable_top10",
-            kernels::QWEN4_MOE_SCATTER_STABLE_TOP10_SRC,
+            if arch == "gfx1200" {
+                kernels::qwen4_moe_scatter_stable_top10_gfx1100_src()
+            } else {
+                kernels::QWEN4_MOE_SCATTER_STABLE_TOP10_SRC
+            },
             [
                 "qwen4_moe_group_prefix",
                 "qwen4_moe_group_ranks",
                 "qwen4_moe_group_scatter",
             ]
         );
-        add!(
-            "qwen4_moe_sym_check_gfx1201",
-            kernels::QWEN4_MOE_SYM_CHECK_GFX1201_SRC,
-            ["qwen4_moe_sym_check_gfx1201"]
-        );
+        if arch == "gfx1201" {
+            add!(
+                "qwen4_moe_sym_check_gfx1201",
+                kernels::QWEN4_MOE_SYM_CHECK_GFX1201_SRC,
+                ["qwen4_moe_sym_check_gfx1201"]
+            );
+        }
         add!(
             "qwen4_slab_union_plan",
-            kernels::QWEN4_SLAB_UNION_PLAN_SRC,
+            if arch == "gfx1200" {
+                kernels::qwen4_slab_union_plan_gfx1100_src()
+            } else {
+                kernels::QWEN4_SLAB_UNION_PLAN_SRC
+            },
             ["qwen4_slab_union_plan"]
         );
     }

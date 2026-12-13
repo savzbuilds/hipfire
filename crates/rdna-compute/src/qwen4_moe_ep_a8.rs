@@ -167,19 +167,19 @@ pub fn ep_a8_down_shape_ok(m: usize, k: usize, grouped_rows: usize, x_row_div: u
 
 /// Pure form of [`Gpu::qwen4_moe_ep_a8_requested`].
 fn ep_a8_requested(arch: &str, flag: Option<bool>, ep_scope: bool) -> bool {
-    arch == "gfx1201" && flag.unwrap_or(ep_scope)
+    matches!(arch, "gfx1201" | "gfx1200") && flag.unwrap_or(ep_scope)
 }
 
-/// Pure form of [`Gpu::qwen4_moe_gu_a8_applies`]: exact gfx1201, an eager launch (no graph capture, no
+/// Pure form of [`Gpu::qwen4_moe_gu_a8_applies`]: exact gfx1201/gfx1200, an eager launch (no graph capture, no
 /// replay record), outside the lane row-exact scope, and `rows` source rows in the g32 verify window.
 fn gu_a8_applies(arch: &str, rows: usize, eager: bool, row_exact_scope: bool) -> bool {
     gu_a8_enabled(arch) && eager && !row_exact_scope && Gpu::moe_wide_verify_rows(rows)
 }
 
-/// The arch half of [`gu_a8_applies`]: exact gfx1201. Also the load-time condition of the int8 scratch
+/// The arch half of [`gu_a8_applies`]: exact gfx1201/gfx1200. Also the load-time condition of the int8 scratch
 /// reservation ([`Gpu::reserve_qwen4_moe_ep_a8`]) and of the owner-masked tiles.
 fn gu_a8_enabled(arch: &str) -> bool {
-    arch == "gfx1201"
+    matches!(arch, "gfx1201" | "gfx1200")
 }
 
 /// `(k, n)` int8-scratch reservations of a chain of up to `max_rows` tokens: the gate sidecar and the down
@@ -373,9 +373,9 @@ impl Gpu {
     }
 
     fn qwen4_moe_ep_a8_require(&self, what: &str) -> HipResult<()> {
-        if self.arch != "gfx1201" {
+        if !self.arch_caps.is_rdna4() {
             return Err(err(&format!(
-                "{what}: the EP A8 chain is exact-gfx1201 only"
+                "{what}: the EP A8 chain is gfx1201/gfx1200 only"
             )));
         }
         Ok(())
@@ -427,7 +427,7 @@ impl Gpu {
     /// or not) and the FWHT sign tables of both producers, so a first launch inside a recording
     /// window compiles nothing, allocates nothing and records no upload. Exact gfx1201 only.
     pub fn prewarm_qwen4_moe_ep_a8(&mut self) -> HipResult<()> {
-        if !self.arch_caps.is_gfx1201() {
+        if !self.arch_caps.is_rdna4() {
             return Ok(());
         }
         self.bind_thread()?;
@@ -664,7 +664,7 @@ impl Gpu {
         grouped_rows: usize,
         x_row_div: usize,
     ) -> bool {
-        self.arch == "gfx1201"
+        self.arch_caps.is_rdna4()
             && self.mq4_experts_planar
             && !self.graphs.capture_mode
             && !self.replay.is_recording()
@@ -1034,16 +1034,18 @@ mod tests {
     #[test]
     fn requested_needs_exact_gfx1201_and_the_flag() {
         // Unset follows the EP scope; exact 1 / 0 override it.
-        assert!(ep_a8_requested("gfx1201", None, true));
-        assert!(!ep_a8_requested("gfx1201", None, false));
-        assert!(ep_a8_requested("gfx1201", Some(true), false));
-        assert!(!ep_a8_requested("gfx1201", Some(false), true));
-        for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx942", ""] {
+        for arch in ["gfx1201", "gfx1200"] {
+            assert!(ep_a8_requested(arch, None, true), "{arch}");
+            assert!(!ep_a8_requested(arch, None, false), "{arch}");
+            assert!(ep_a8_requested(arch, Some(true), false), "{arch}");
+            assert!(!ep_a8_requested(arch, Some(false), true), "{arch}");
+        }
+        for arch in ["gfx1100", "gfx1151", "gfx942", ""] {
             assert!(!ep_a8_requested(arch, Some(true), true), "{arch}");
         }
     }
 
-    /// The wide-verify int8 chain runs on exact gfx1201, eager, in the g32
+    /// The wide-verify int8 chain runs on gfx1201/gfx1200, eager, in the g32
     /// window (9..=WIDE_VERIFY_MAX_ROWS), and never inside the lane row-exact scope.
     #[test]
     fn gu_a8_window_and_arch_gating() {
@@ -1056,6 +1058,11 @@ mod tests {
                 gu_a8_applies("gfx1201", rows, true, false),
                 in_window,
                 "rows {rows}"
+            );
+            assert_eq!(
+                gu_a8_applies("gfx1200", rows, true, false),
+                in_window,
+                "gfx1200 rows {rows}"
             );
             assert_eq!(
                 gu_a8_applies("gfx1201", rows, true, false),
@@ -1072,7 +1079,7 @@ mod tests {
                 !gu_a8_applies("gfx1201", rows, true, true),
                 "row-exact scope, rows {rows}"
             );
-            for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx942", "gfx1030", ""] {
+            for arch in ["gfx1100", "gfx1151", "gfx942", "gfx1030", ""] {
                 assert!(
                     !gu_a8_applies(arch, rows, true, false),
                     "{arch} rows {rows}"
@@ -1084,6 +1091,7 @@ mod tests {
             assert!(!gu_a8_applies("gfx1201", rows, true, false), "rows {rows}");
         }
         assert!(gu_a8_enabled("gfx1201"));
+        assert!(gu_a8_enabled("gfx1200"));
         assert!(!gu_a8_enabled("gfx1151"));
         assert!(!gu_a8_enabled(""));
     }
@@ -1112,15 +1120,17 @@ mod tests {
     /// forcing it on (`true`) or off (`false`) over the default.
     #[test]
     fn generic_request_needs_gfx1201_slot_ops_no_iu4_kill_and_the_key() {
-        assert_eq!(
-            generic_a8_requested("gfx1201", None, false, true),
-            QWEN4_GENERIC_MOE_A8_DEFAULT
-        );
-        assert!(generic_a8_requested("gfx1201", Some(true), false, true));
-        assert!(!generic_a8_requested("gfx1201", Some(false), false, true));
-        assert!(!generic_a8_requested("gfx1201", Some(true), true, true));
-        assert!(!generic_a8_requested("gfx1201", Some(true), false, false));
-        for arch in ["gfx1100", "gfx1151", "gfx1200", "gfx942", ""] {
+        for arch in ["gfx1201", "gfx1200"] {
+            assert_eq!(
+                generic_a8_requested(arch, None, false, true),
+                QWEN4_GENERIC_MOE_A8_DEFAULT
+            );
+            assert!(generic_a8_requested(arch, Some(true), false, true));
+            assert!(!generic_a8_requested(arch, Some(false), false, true));
+            assert!(!generic_a8_requested(arch, Some(true), true, true));
+            assert!(!generic_a8_requested(arch, Some(true), false, false));
+        }
+        for arch in ["gfx1100", "gfx1151", "gfx942", ""] {
             assert!(
                 !generic_a8_requested(arch, Some(true), false, true),
                 "{arch}"

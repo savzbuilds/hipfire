@@ -391,7 +391,7 @@ static SLAB_GFX1201: SlabArchKernels = SlabArchKernels {
 static SLAB_GFX1200: SlabArchKernels = SlabArchKernels {
     arch: "gfx1200",
     plan_module: PLAN_MODULE_SHARED,
-    plan_src: plan_src_shared,
+    plan_src: kernels::qwen4_slab_union_plan_gfx1100_src,
     mq4_k1: SlabK1 {
         module: MQ_I4_MOE_GEMV_GFX1200_MODULE,
         image: kernels::MQ_I4_MOE_GEMV_PM_GFX1200,
