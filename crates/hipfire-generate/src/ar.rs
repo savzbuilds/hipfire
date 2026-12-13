@@ -2266,6 +2266,7 @@ pub fn generate_ar_with_forward<Prefill, Decode, Commit>(
 
     emit_generation_start(route, stdout, id, started_in_think);
     let t0 = Instant::now();
+    let ttft_trace = std::env::var_os("HIPFIRE_TTFT_TRACE").is_some();
     // The prompt prefill is the only call that may report `prefill_progress`
     // from the arch crates' chunk loops (Qwen4 tiles); the phase ends before
     // the first decode forward.
@@ -2273,6 +2274,13 @@ pub fn generate_ar_with_forward<Prefill, Decode, Commit>(
         let _prompt_phase = hipfire_runtime::prefill_progress::prompt_phase();
         forward_chunk(m, gpu, prompt_tokens, &prompt_logits)
     };
+    if ttft_trace {
+        eprintln!(
+            "[ttft-trace] ar::forward_chunk rows={} elapsed_ms={:.2}",
+            prompt_tokens.len(),
+            t0.elapsed().as_secs_f64() * 1000.0
+        );
+    }
     if let Err(error) = prefill_result {
         let _ = gpu.free_tensor(prompt_logits);
         let _ = gpu.free_tensor(decode_logits);
@@ -2288,7 +2296,14 @@ pub fn generate_ar_with_forward<Prefill, Decode, Commit>(
         return;
     }
 
+    let t_dl = Instant::now();
     let first_logits = gpu.download_f32(&prompt_logits);
+    if ttft_trace {
+        eprintln!(
+            "[ttft-trace] ar::download_f32 elapsed_ms={:.2}",
+            t_dl.elapsed().as_secs_f64() * 1000.0
+        );
+    }
     let _ = gpu.free_tensor(prompt_logits);
     let mut logits = match first_logits {
         Ok(logits) => logits,

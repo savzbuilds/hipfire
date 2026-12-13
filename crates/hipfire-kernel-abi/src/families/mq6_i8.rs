@@ -567,6 +567,12 @@ pub(crate) const DOMAIN_HIPCC: &[DomainRuleV1] = &[
 
 // ---- exports -------------------------------------------------------------------
 
+const PM_OBJECT_GFX1200: ObjectRefV1 = ObjectRefV1::Embedded {
+    module: "gemm_mq6g256v2_mmq_i8_pm_gfx1200",
+    artifact: "kernels/gemm_mq6g256v2_mmq_i8_pm_gfx1200.hxaco",
+    sha256: "0b97b6e38ed0924f88230342b27df045fae1c77b68a713e72fed4e24159b309e",
+};
+
 const PM_OBJECT: ObjectRefV1 = ObjectRefV1::Embedded {
     // `gemm_mq6_i8.rs:58` (MQ6_I8_PM_MODULE)
     module: "gemm_mq6g256v2_mmq_i8_pm_gfx1201",
@@ -632,6 +638,26 @@ const EXPORTS_PM_SET_F32: &[ExportV1] = &[
         grid: GRID_128X256,
         consts: CONSTS_128X256,
     },
+    ExportV1 {
+        symbol: "gemm_mq6g256v2_mmq_i8_pm_set_gfx1200",
+        arch: Arch::Gfx1200,
+        object: PM_OBJECT_GFX1200,
+        block: [256, 1, 1],
+        dynamic_lds: 36864,
+        group_segment_fixed: 0,
+        grid: GRID_128X128,
+        consts: CONSTS_128X128,
+    },
+    ExportV1 {
+        symbol: "gemm_mq6g256v2_mmq_i8_pm_set_gfx1200_t128x256",
+        arch: Arch::Gfx1200,
+        object: PM_OBJECT_GFX1200,
+        block: [512, 1, 1],
+        dynamic_lds: 55296,
+        group_segment_fixed: 0,
+        grid: GRID_128X256,
+        consts: CONSTS_128X256,
+    },
 ];
 
 /// PM SET BF16 entries (`gemm_mq6_i8.rs:60`, `:63`), same launch geometry as F32.
@@ -656,19 +682,51 @@ const EXPORTS_PM_SET_BF16: &[ExportV1] = &[
         grid: GRID_128X256,
         consts: CONSTS_128X256,
     },
+    ExportV1 {
+        symbol: "gemm_mq6g256v2_mmq_i8_pm_set_bf16_gfx1200",
+        arch: Arch::Gfx1200,
+        object: PM_OBJECT_GFX1200,
+        block: [256, 1, 1],
+        dynamic_lds: 36864,
+        group_segment_fixed: 0,
+        grid: GRID_128X128,
+        consts: CONSTS_128X128,
+    },
+    ExportV1 {
+        symbol: "gemm_mq6g256v2_mmq_i8_pm_set_bf16_gfx1200_t128x256",
+        arch: Arch::Gfx1200,
+        object: PM_OBJECT_GFX1200,
+        block: [512, 1, 1],
+        dynamic_lds: 55296,
+        group_segment_fixed: 0,
+        grid: GRID_128X256,
+        consts: CONSTS_128X256,
+    },
 ];
 
 /// PM NR entry (`gemm_mq6_i8.rs:67-70`, launch `:601-610`): block 512, LDS 55296.
-const EXPORTS_PM_NR: &[ExportV1] = &[ExportV1 {
-    symbol: "gemm_mq6g256v2_mmq_i8_pm_set_nr_gfx1201_t256x128",
-    arch: Arch::Gfx1201,
-    object: PM_OBJECT,
-    block: [512, 1, 1],
-    dynamic_lds: 55296,
-    group_segment_fixed: 0,
-    grid: GRID_NR,
-    consts: CONSTS_NR,
-}];
+const EXPORTS_PM_NR: &[ExportV1] = &[
+    ExportV1 {
+        symbol: "gemm_mq6g256v2_mmq_i8_pm_set_nr_gfx1201_t256x128",
+        arch: Arch::Gfx1201,
+        object: PM_OBJECT,
+        block: [512, 1, 1],
+        dynamic_lds: 55296,
+        group_segment_fixed: 0,
+        grid: GRID_NR,
+        consts: CONSTS_NR,
+    },
+    ExportV1 {
+        symbol: "gemm_mq6g256v2_mmq_i8_pm_set_nr_gfx1200_t256x128",
+        arch: Arch::Gfx1200,
+        object: PM_OBJECT_GFX1200,
+        block: [512, 1, 1],
+        dynamic_lds: 55296,
+        group_segment_fixed: 0,
+        grid: GRID_NR,
+        consts: CONSTS_NR,
+    },
+];
 
 const HIPCC_GFX12_OBJECT_F32: ObjectRefV1 = ObjectRefV1::HipccSource {
     // `gemm_mq6_i8.rs:211-212`
@@ -687,27 +745,51 @@ const HIPCC_GFX11_T256_OBJECT: ObjectRefV1 = ObjectRefV1::HipccSource {
 };
 
 /// gfx1201 hipcc SET F32 (`gemm_mq6_i8.rs:238`; block 256, LDS 36864 `:213-215`).
-const EXPORTS_HIPCC_GFX12_F32: &[ExportV1] = &[ExportV1 {
-    symbol: "gemm_mq6g256v2_mmq_i8_set_gfx12",
-    arch: Arch::Gfx1201,
-    object: HIPCC_GFX12_OBJECT_F32,
-    block: [256, 1, 1],
-    dynamic_lds: 36864,
-    group_segment_fixed: 0,
-    grid: GRID_128X128,
-    consts: CONSTS_128X128,
-}];
+const EXPORTS_HIPCC_GFX12_F32: &[ExportV1] = &[
+    ExportV1 {
+        symbol: "gemm_mq6g256v2_mmq_i8_set_gfx12",
+        arch: Arch::Gfx1201,
+        object: HIPCC_GFX12_OBJECT_F32,
+        block: [256, 1, 1],
+        dynamic_lds: 36864,
+        group_segment_fixed: 0,
+        grid: GRID_128X128,
+        consts: CONSTS_128X128,
+    },
+    ExportV1 {
+        symbol: "gemm_mq6g256v2_mmq_i8_set_gfx12",
+        arch: Arch::Gfx1200,
+        object: HIPCC_GFX12_OBJECT_F32,
+        block: [256, 1, 1],
+        dynamic_lds: 36864,
+        group_segment_fixed: 0,
+        grid: GRID_128X128,
+        consts: CONSTS_128X128,
+    },
+];
 /// gfx1201 hipcc SET BF16 (`gemm_mq6_i8.rs:239`).
-const EXPORTS_HIPCC_GFX12_BF16: &[ExportV1] = &[ExportV1 {
-    symbol: "gemm_mq6g256v2_mmq_i8_set_bf16_gfx12",
-    arch: Arch::Gfx1201,
-    object: HIPCC_GFX12_OBJECT_F32,
-    block: [256, 1, 1],
-    dynamic_lds: 36864,
-    group_segment_fixed: 0,
-    grid: GRID_128X128,
-    consts: CONSTS_128X128,
-}];
+const EXPORTS_HIPCC_GFX12_BF16: &[ExportV1] = &[
+    ExportV1 {
+        symbol: "gemm_mq6g256v2_mmq_i8_set_bf16_gfx12",
+        arch: Arch::Gfx1201,
+        object: HIPCC_GFX12_OBJECT_F32,
+        block: [256, 1, 1],
+        dynamic_lds: 36864,
+        group_segment_fixed: 0,
+        grid: GRID_128X128,
+        consts: CONSTS_128X128,
+    },
+    ExportV1 {
+        symbol: "gemm_mq6g256v2_mmq_i8_set_bf16_gfx12",
+        arch: Arch::Gfx1200,
+        object: HIPCC_GFX12_OBJECT_F32,
+        block: [256, 1, 1],
+        dynamic_lds: 36864,
+        group_segment_fixed: 0,
+        grid: GRID_128X128,
+        consts: CONSTS_128X128,
+    },
+];
 /// gfx1151 hipcc SET F32: 128-token build (block 512, LDS 32768,
 /// `gemm_mq6_i8.rs:224-229`, `:242`) and t256 build (block 1024, LDS 65536,
 /// `:217-223`, `:240`).

@@ -1278,7 +1278,7 @@ mod tests {
                             }
                         );
                     }
-                    Arch::Gfx1151 | Arch::Gfx1150 => {
+                    Arch::Gfx1151 | Arch::Gfx1150 | Arch::Gfx1200 => {
                         panic!("{}: {} is not an export", e.symbol, e.arch.name())
                     }
                 }

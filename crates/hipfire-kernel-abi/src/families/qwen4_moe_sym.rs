@@ -657,7 +657,7 @@ const OBJ_PM_GFX1151: ObjectRefV1 = ObjectRefV1::Embedded {
 const OBJ_PM_GFX1200: ObjectRefV1 = ObjectRefV1::Embedded {
     module: "qwen4_moe_iu4_sym_pm_gfx1200",
     artifact: "kernels/qwen4_moe_iu4_sym_pm_gfx1200.hxaco",
-    sha256: "0eea2a52c26f02af96e1d6b961d85e7e9ad9061ddfdf57a88dc4473b1f18232e",
+    sha256: "305bc9796d289625d15eddbb3f78f5e7e8088fffa7ff1750fd9a054396d87a68",
 };
 const OBJ_PM_GFX1201: ObjectRefV1 = ObjectRefV1::Embedded {
     module: "qwen4_moe_iu4_sym_pm_gfx1201",
@@ -678,6 +678,11 @@ const OBJ_STREAM8_GFX1151: ObjectRefV1 = ObjectRefV1::Embedded {
     module: "qwen4_moe_gate_up_stream8_pm_gfx1151",
     artifact: "kernels/qwen4_moe_gate_up_stream8_pm_gfx1151.hxaco",
     sha256: "7762f78f3988f90a45a75d3da99e2a9fe98e29c48e698f1a22ee4438fa7a7a8a",
+};
+const OBJ_DOWN_GP_GFX1200: ObjectRefV1 = ObjectRefV1::Embedded {
+    module: "qwen4_moe_down_gp_pm_gfx1200",
+    artifact: "kernels/qwen4_moe_down_gp_pm_gfx1200.hxaco",
+    sha256: "784eb5a401f5f43c9c351cc4eeadf6e77ae0d3aa1d3424dc0dafffb37c0d5d43",
 };
 const OBJ_DOWN_GP_GFX1201: ObjectRefV1 = ObjectRefV1::Embedded {
     module: "qwen4_moe_down_gp_pm_gfx1201",
@@ -715,10 +720,20 @@ const OBJ_W3_GFX1100: ObjectRefV1 = ObjectRefV1::Embedded {
     artifact: "kernels/qwen4_moe_iu4_sym_w3_pm_gfx1100.hxaco",
     sha256: "da46eb46d4637234da818cb0a0563963b769b1e09fdc4181d02e253807beaa74",
 };
+const OBJ_P_GFX1200: ObjectRefV1 = ObjectRefV1::Embedded {
+    module: "qwen4_moe_iu4_sym_p_pm_gfx1200",
+    artifact: "kernels/qwen4_moe_iu4_sym_p_pm_gfx1200.hxaco",
+    sha256: "a6521e1658fe44687d0b3522a8e712ee5e2a75e15ece003173f807f7bc31da84",
+};
 const OBJ_P_GFX1201: ObjectRefV1 = ObjectRefV1::Embedded {
     module: "qwen4_moe_iu4_sym_p_pm_gfx1201",
     artifact: "kernels/qwen4_moe_iu4_sym_p_pm_gfx1201.hxaco",
     sha256: "7caed8e79c4d5ca07d379dfafc794475cb733a1d71874713a07d9f916b0d62dc",
+};
+const OBJ_DOWN_GP_P_GFX1200: ObjectRefV1 = ObjectRefV1::Embedded {
+    module: "qwen4_moe_down_gp_p_pm_gfx1200",
+    artifact: "kernels/qwen4_moe_down_gp_p_pm_gfx1200.hxaco",
+    sha256: "26d5439022277a496d21e2290b123e9cdc81e12619a588af1affd77b08e1bf74",
 };
 const OBJ_DOWN_GP_P_GFX1201: ObjectRefV1 = ObjectRefV1::Embedded {
     module: "qwen4_moe_down_gp_p_pm_gfx1201",
@@ -985,6 +1000,15 @@ const GFX1200_GATE_UP_NT4: ExportV1 = export(
     GRID_X_RR1,
     C_NT4_GATE_UP,
 );
+const GFX1200_GATE_UP_NT8: ExportV1 = export(
+    "qwen4_moe_gate_up_silu_iu4_sym_pm_gfx1200_nt8",
+    Arch::Gfx1200,
+    OBJ_PM_GFX1200,
+    128,
+    16384,
+    GRID_X_RR1,
+    C_NT8_GATE_UP,
+);
 const GFX1200_DOWN_NT4: ExportV1 = export(
     "qwen4_moe_down_iu4_sym_pm_gfx1200_nt4",
     Arch::Gfx1200,
@@ -993,6 +1017,33 @@ const GFX1200_DOWN_NT4: ExportV1 = export(
     0,
     GRID_X_RR1,
     C_NT4_DOWN,
+);
+const GFX1200_DOWN_NT8: ExportV1 = export(
+    "qwen4_moe_down_iu4_sym_pm_gfx1200_nt8",
+    Arch::Gfx1200,
+    OBJ_PM_GFX1200,
+    128,
+    0,
+    GRID_X_RR1,
+    C_NT8_DOWN,
+);
+const GFX1200_DOWN_GP_NT4: ExportV1 = export(
+    "qwen4_moe_down_iu4_sym_gp_pm_gfx1200_nt4",
+    Arch::Gfx1200,
+    OBJ_DOWN_GP_GFX1200,
+    128,
+    0,
+    GRID_X_RR1,
+    C_NT4_DOWN,
+);
+const GFX1200_DOWN_GP_NT8: ExportV1 = export(
+    "qwen4_moe_down_iu4_sym_gp_pm_gfx1200_nt8",
+    Arch::Gfx1200,
+    OBJ_DOWN_GP_GFX1200,
+    128,
+    0,
+    GRID_X_RR1,
+    C_NT8_DOWN,
 );
 
 // Grouped-position down twins (`qwen4_moe_down_gp_pm_gfx1201`; the module's first
@@ -1204,6 +1255,61 @@ const GFX1201_DOWN_GP_P_NT8: ExportV1 = export(
 /// implicit-arg block). Measured on the same build as above; the layout is the
 /// toolchain's and is not pinned by an object, and the ordinary `kernelParams` launch
 /// never encodes it (the runtime fills it). `kernarg_segment_size` 320, align 8.
+const GFX1200_GATE_UP_P_NT4: ExportV1 = export(
+    "qwen4_moe_gate_up_silu_iu4_sym_p_pm_gfx1200_nt4",
+    Arch::Gfx1200,
+    OBJ_P_GFX1200,
+    128,
+    8192,
+    GRID_X_RR1,
+    C_NT4_GATE_UP,
+);
+const GFX1200_GATE_UP_P_NT8: ExportV1 = export(
+    "qwen4_moe_gate_up_silu_iu4_sym_p_pm_gfx1200_nt8",
+    Arch::Gfx1200,
+    OBJ_P_GFX1200,
+    128,
+    16384,
+    GRID_X_RR1,
+    C_NT8_GATE_UP,
+);
+const GFX1200_DOWN_P_NT4: ExportV1 = export(
+    "qwen4_moe_down_iu4_sym_p_pm_gfx1200_nt4",
+    Arch::Gfx1200,
+    OBJ_P_GFX1200,
+    128,
+    0,
+    GRID_X_RR1,
+    C_NT4_DOWN,
+);
+const GFX1200_DOWN_P_NT8: ExportV1 = export(
+    "qwen4_moe_down_iu4_sym_p_pm_gfx1200_nt8",
+    Arch::Gfx1200,
+    OBJ_P_GFX1200,
+    128,
+    0,
+    GRID_X_RR1,
+    C_NT8_DOWN,
+);
+const GFX1200_DOWN_GP_P_NT4: ExportV1 = export(
+    "qwen4_moe_down_iu4_sym_p_gp_pm_gfx1200_nt4",
+    Arch::Gfx1200,
+    OBJ_DOWN_GP_P_GFX1200,
+    128,
+    0,
+    GRID_X_RR1,
+    C_NT4_DOWN,
+);
+const GFX1200_DOWN_GP_P_NT8: ExportV1 = export(
+    "qwen4_moe_down_iu4_sym_p_gp_pm_gfx1200_nt8",
+    Arch::Gfx1200,
+    OBJ_DOWN_GP_P_GFX1200,
+    128,
+    0,
+    GRID_X_RR1,
+    C_NT8_DOWN,
+);
+
 const HIPCC_HIDDEN: [HiddenV1; 13] = [
     HiddenV1 {
         offset: 64,
@@ -1301,6 +1407,7 @@ pub static QWEN4_MOE_SYM_GATE_UP: KernelAbiV1 = KernelAbiV1 {
         GFX1201_GATE_UP_NT4,
         GFX1201_GATE_UP_NT8,
         GFX1200_GATE_UP_NT4,
+        GFX1200_GATE_UP_NT8,
     ],
 };
 
@@ -1327,6 +1434,7 @@ pub static QWEN4_MOE_SYM_DOWN: KernelAbiV1 = KernelAbiV1 {
         GFX1201_DOWN_NT4,
         GFX1201_DOWN_NT8,
         GFX1200_DOWN_NT4,
+        GFX1200_DOWN_NT8,
     ],
 };
 
@@ -1381,7 +1489,12 @@ pub static QWEN4_MOE_SYM_DOWN_GP: KernelAbiV1 = KernelAbiV1 {
     segment_bytes: 64,
     segment_align: 8,
     domain: &DOMAIN_DOWN,
-    exports: &[GFX1201_DOWN_GP_NT4, GFX1201_DOWN_GP_NT8],
+    exports: &[
+        GFX1201_DOWN_GP_NT4,
+        GFX1201_DOWN_GP_NT8,
+        GFX1200_DOWN_GP_NT4,
+        GFX1200_DOWN_GP_NT8,
+    ],
 };
 
 /// gfx1151 hipcc byte-oracle anchor, gate/up: the same operands and
@@ -1509,7 +1622,12 @@ pub static QWEN4_MOE_SYM_GATE_UP_P: KernelAbiV1 = KernelAbiV1 {
     segment_bytes: 64,
     segment_align: 8,
     domain: &DOMAIN_GATE_UP,
-    exports: &[GFX1201_GATE_UP_P_NT4, GFX1201_GATE_UP_P_NT8],
+    exports: &[
+        GFX1201_GATE_UP_P_NT4,
+        GFX1201_GATE_UP_P_NT8,
+        GFX1200_GATE_UP_P_NT4,
+        GFX1200_GATE_UP_P_NT8,
+    ],
 };
 
 /// DESIGN F1: drop-zero planar MQ4 (`MQ4G128V2P`) down, gfx1201 NT4/NT8.
@@ -1526,7 +1644,12 @@ pub static QWEN4_MOE_SYM_DOWN_P: KernelAbiV1 = KernelAbiV1 {
     segment_bytes: 64,
     segment_align: 8,
     domain: &DOMAIN_DOWN,
-    exports: &[GFX1201_DOWN_P_NT4, GFX1201_DOWN_P_NT8],
+    exports: &[
+        GFX1201_DOWN_P_NT4,
+        GFX1201_DOWN_P_NT8,
+        GFX1200_DOWN_P_NT4,
+        GFX1200_DOWN_P_NT8,
+    ],
 };
 
 /// DESIGN F1: drop-zero planar MQ4 grouped-position down twins, gfx1201 NT4/NT8.
@@ -1543,7 +1666,12 @@ pub static QWEN4_MOE_SYM_DOWN_GP_P: KernelAbiV1 = KernelAbiV1 {
     segment_bytes: 64,
     segment_align: 8,
     domain: &DOMAIN_DOWN,
-    exports: &[GFX1201_DOWN_GP_P_NT4, GFX1201_DOWN_GP_P_NT8],
+    exports: &[
+        GFX1201_DOWN_GP_P_NT4,
+        GFX1201_DOWN_GP_P_NT8,
+        GFX1200_DOWN_GP_P_NT4,
+        GFX1200_DOWN_GP_P_NT8,
+    ],
 };
 
 /// Every contract of this family, in a stable order.
