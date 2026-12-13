@@ -4637,7 +4637,7 @@ impl Qwen4TileRoute {
         if !rdna_compute::moe::ep_tile_pm_arch(&gpu.arch) {
             return refuse("needs gfx1100 or gfx1201");
         }
-        if !flash_next {
+        if !flash_next && config.profile.family() != crate::config::Qwen4Family::Moe {
             return refuse("needs the Flash-Next profile");
         }
         // gfx1201 runs the symmetric IU4 route; gfx1100 the F16 WMMA grouped route (BF16-out

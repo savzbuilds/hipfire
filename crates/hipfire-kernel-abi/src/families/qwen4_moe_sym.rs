@@ -652,6 +652,13 @@ const OBJ_PM_GFX1151: ObjectRefV1 = ObjectRefV1::Embedded {
     artifact: "kernels/qwen4_moe_iu4_sym_pm_gfx1151.hxaco",
     sha256: "20d6a98d700d2eb47dc5c5f8b74ee65835912c317898ce42c345cf0cddb78c0a",
 };
+/// gfx1200 (Navi 44) PM object (fork addition; same builder family as
+/// gfx1201 emitted for the gfx1200 triple).
+const OBJ_PM_GFX1200: ObjectRefV1 = ObjectRefV1::Embedded {
+    module: "qwen4_moe_iu4_sym_pm_gfx1200",
+    artifact: "kernels/qwen4_moe_iu4_sym_pm_gfx1200.hxaco",
+    sha256: "0eea2a52c26f02af96e1d6b961d85e7e9ad9061ddfdf57a88dc4473b1f18232e",
+};
 const OBJ_PM_GFX1201: ObjectRefV1 = ObjectRefV1::Embedded {
     module: "qwen4_moe_iu4_sym_pm_gfx1201",
     artifact: "kernels/qwen4_moe_iu4_sym_pm_gfx1201.hxaco",
@@ -967,6 +974,27 @@ const GFX1201_DOWN_NT8: ExportV1 = export(
     C_NT8_DOWN,
 );
 
+// gfx1200: NT4 resident/host-mapped pair (fork addition; NT1/NT8 exports
+// exist in the image but only the serving NT4 entries are registered).
+const GFX1200_GATE_UP_NT4: ExportV1 = export(
+    "qwen4_moe_gate_up_silu_iu4_sym_pm_gfx1200_nt4",
+    Arch::Gfx1200,
+    OBJ_PM_GFX1200,
+    128,
+    8192,
+    GRID_X_RR1,
+    C_NT4_GATE_UP,
+);
+const GFX1200_DOWN_NT4: ExportV1 = export(
+    "qwen4_moe_down_iu4_sym_pm_gfx1200_nt4",
+    Arch::Gfx1200,
+    OBJ_PM_GFX1200,
+    128,
+    0,
+    GRID_X_RR1,
+    C_NT4_DOWN,
+);
+
 // Grouped-position down twins (`qwen4_moe_down_gp_pm_gfx1201`; the module's first
 // export `moe_rotate_i4_gp_pm_gfx1201` is the activation producer, a different ABI).
 const GFX1201_DOWN_GP_NT4: ExportV1 = export(
@@ -1272,6 +1300,7 @@ pub static QWEN4_MOE_SYM_GATE_UP: KernelAbiV1 = KernelAbiV1 {
         GFX1201_GATE_UP_NT1,
         GFX1201_GATE_UP_NT4,
         GFX1201_GATE_UP_NT8,
+        GFX1200_GATE_UP_NT4,
     ],
 };
 
@@ -1297,6 +1326,7 @@ pub static QWEN4_MOE_SYM_DOWN: KernelAbiV1 = KernelAbiV1 {
         GFX1201_DOWN_NT1,
         GFX1201_DOWN_NT4,
         GFX1201_DOWN_NT8,
+        GFX1200_DOWN_NT4,
     ],
 };
 

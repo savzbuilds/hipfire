@@ -52169,6 +52169,16 @@ fn moe_sym_iu4_checker_gfx1151() -> MoeSymIu4Checker {
 }
 
 /// Header checker of the gfx1201 descriptor.
+/// Header checker of the gfx1200 descriptor (fork addition): the gfx1201
+/// checker source JIT-compiled for gfx1200 under its own module key.
+fn moe_sym_iu4_checker_gfx1200() -> MoeSymIu4Checker {
+    MoeSymIu4Checker {
+        module: "qwen4_moe_sym_check_gfx1200",
+        source: kernels::qwen4_moe_sym_check_gfx1200_src,
+        symbol: "qwen4_moe_sym_check_gfx1200",
+    }
+}
+
 fn moe_sym_iu4_checker_gfx1201() -> MoeSymIu4Checker {
     MoeSymIu4Checker {
         module: QWEN4_MOE_SYM_CHECK_GFX1201_MODULE,
@@ -52190,7 +52200,7 @@ fn moe_sym_iu4_checker_gfx1150() -> MoeSymIu4Checker {
 /// (NT1; default off — KLD pending), gfx1151 MQ4 (NT4) and gfx1201 MQ4 (NT4 resident, NT8
 /// host-mapped). The gfx1100 and gfx1150 rows reuse the sealed-slab MQ4 K2 modules and serving
 /// entries ([`SLAB_K2_GFX1100_MQ4`], [`SLAB_K2_GFX1150_MQ4`]): one source for the NT1 entries.
-static MOE_SYM_IU4_KERNELS: [MoeSymIu4Kernel; 4] = [
+static MOE_SYM_IU4_KERNELS: [MoeSymIu4Kernel; 5] = [
     MoeSymIu4Kernel {
         arch: "gfx1100",
         qt: crate::expert_capabilities::QT_MQ4_XTS,
@@ -52301,6 +52311,34 @@ static MOE_SYM_IU4_KERNELS: [MoeSymIu4Kernel; 4] = [
         },
         checker: moe_sym_iu4_checker_gfx1201,
         default_requested: true,
+    },
+    // Fork addition: Navi 44 (gfx1200) row mirroring gfx1201 with the
+    // gfx1200-emitted K2 image (nt4 entries for both residencies).
+    // default_requested=false until measured on hardware (opt in with
+    // HIPFIRE_QWEN4_MOE_SYM_IU4=1).
+    MoeSymIu4Kernel {
+        arch: "gfx1200",
+        qt: crate::expert_capabilities::QT_MQ4_XTS,
+        module: QWEN4_MOE_SYM_PM_MODULE[2],
+        image: kernels::QWEN4_MOE_IU4_SYM_PM_GFX1200,
+        entries: [
+            [QWEN4_MOE_SYM_PM_GATE_UP[2][0], QWEN4_MOE_SYM_PM_DOWN[2][0]],
+            [QWEN4_MOE_SYM_PM_GATE_UP[2][1], QWEN4_MOE_SYM_PM_DOWN[2][1]],
+        ],
+        tiles_per_cta: [4, 4],
+        block_threads: [128, 128],
+        lds_bytes: [[8192, 0], [8192, 0]],
+        max_slots: QWEN4_MOE_SYM_PM_MAX_SLOTS,
+        down_row_repeat: None,
+        gate_producer: MoeSymIu4GateProducer {
+            module: "mq_rotate_x_i4",
+            require_c2: false,
+        },
+        down_producer: MoeSymIu4DownProducer::Hipcc {
+            module: QWEN4_MOE_ROTATE128_I4,
+        },
+        checker: moe_sym_iu4_checker_gfx1200,
+        default_requested: false,
     },
 ];
 
@@ -56913,7 +56951,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(descriptor_entries, 16);
+        assert_eq!(descriptor_entries, 20); // 4 rows x 2 residencies x 2 kinds (incl. fork gfx1200 row)
         // The wide-tile / host-mapped NT8 pair tables and the measured-shape stream8 entry.
         for (arch_index, arch) in ["gfx1151", "gfx1201"].into_iter().enumerate() {
             for width in 0..2 {
@@ -58345,12 +58383,12 @@ mod route_selector_tests {
     #[test]
     fn moe_sym_iu4_capability_descriptor_truth_table() {
         use crate::expert_capabilities::{QT_MQ4_XTS, REGISTRY_PAIRS};
-        assert_eq!(MOE_SYM_IU4_KERNELS.len(), 4);
+        assert_eq!(MOE_SYM_IU4_KERNELS.len(), 5);
         for arch in MOE_SYM_ARCHES {
             let caps = moe_sym_caps(arch);
             for qt in REGISTRY_PAIRS {
                 let found = moe_sym_iu4_kernel(&caps, qt);
-                let expected = matches!(arch, "gfx1100" | "gfx1150" | "gfx1151" | "gfx1201")
+                let expected = matches!(arch, "gfx1100" | "gfx1150" | "gfx1151" | "gfx1201" | "gfx1200")
                     && qt == QT_MQ4_XTS;
                 assert_eq!(found.is_some(), expected, "{arch} {qt:?}");
                 if let Some(row) = found {
@@ -58709,7 +58747,7 @@ mod route_selector_tests {
     #[test]
     fn moe_sym_iu4_capability_artifact_closure() {
         use crate::kernel_registry::entries;
-        let contracts: [(&str, &str); 12] = [
+        let contracts: [(&str, &str); 14] = [
             (
                 "qwen4_moe_gate_up_silu_iu4_sym_pm_gfx1100",
                 include_str!(
@@ -58782,12 +58820,25 @@ mod route_selector_tests {
                     "../../peacemaker-isa/kernels/qwen4_moe_sym.gfx1201.down_nt8.contract.json"
                 ),
             ),
+            (
+                "qwen4_moe_gate_up_silu_iu4_sym_pm_gfx1200_nt4",
+                include_str!(
+                    "../../peacemaker-isa/kernels/qwen4_moe_sym.gfx1200.gate_up_nt4.contract.json"
+                ),
+            ),
+            (
+                "qwen4_moe_down_iu4_sym_pm_gfx1200_nt4",
+                include_str!(
+                    "../../peacemaker-isa/kernels/qwen4_moe_sym.gfx1200.down_nt4.contract.json"
+                ),
+            ),
         ];
-        let images: [(&str, &[u8]); 4] = [
+        let images: [(&str, &[u8]); 5] = [
             ("gfx1100", kernels::QWEN4_MOE_IU4_SYM_PM_GFX1100),
             ("gfx1150", kernels::QWEN4_MOE_IU4_SYM_PM_GFX1150),
             ("gfx1151", kernels::QWEN4_MOE_IU4_SYM_PM_GFX1151),
             ("gfx1201", kernels::QWEN4_MOE_IU4_SYM_PM_GFX1201),
+            ("gfx1200", kernels::QWEN4_MOE_IU4_SYM_PM_GFX1200),
         ];
         let group_bytes = |json: &str| -> u32 {
             json.split("\"group_segment_fixed_bytes\": ")

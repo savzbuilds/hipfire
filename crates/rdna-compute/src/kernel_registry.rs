@@ -75,7 +75,7 @@ mod kernels {
 }
 
 pub const SUPPORTED_ARCHES: &[&str] = &[
-    "gfx1201", "gfx1100", "gfx1151", "gfx906", "gfx942", "gfx1150", "gfx1030",
+    "gfx1201", "gfx1100", "gfx1151", "gfx906", "gfx942", "gfx1150", "gfx1030", "gfx1200",
 ];
 
 #[derive(Debug, Clone)]
@@ -4909,6 +4909,27 @@ pub fn entries(arch: &str, extra_flags: &str) -> Result<Vec<KernelEntry>, Regist
                 "qwen4_moe_group_ranks",
                 "qwen4_moe_group_scatter",
             ]
+        );
+    }
+    if arch == "gfx1200" {
+        // Fork addition (Navi 44): only the modules the aggregate symmetric-IU4
+        // descriptor needs (mirrors the gfx1150 block). The GEMM image is the
+        // embedded gfx1200 PM bundle; producer/checker are hipcc sources
+        // compiled for this arch.
+        add!(
+            "mq_rotate_x_i4",
+            kernels::MQ_ROTATE_X_I4_SRC,
+            ["mq_rotate_x_i4"]
+        );
+        add!(
+            "qwen4_moe_sym_check_gfx1200",
+            kernels::qwen4_moe_sym_check_gfx1200_src(),
+            ["qwen4_moe_sym_check_gfx1200"]
+        );
+        add!(
+            "qwen4_moe_rotate128_i4",
+            kernels::QWEN4_MOE_ROTATE128_I4_SRC,
+            ["qwen4_moe_rotate128_i4"]
         );
     }
     // gfx1030 (RDNA2) Qwen3.5 dense MQ4 AR closure: modules the beta JIT route compiled on
@@ -12880,7 +12901,7 @@ mod tests {
                 .iter()
                 .any(|e| e.module == module));
         }
-        for arch in ["gfx1101", "gfx1200"] {
+        for arch in ["gfx1101"] {
             assert!(matches!(
                 entries(arch, ""),
                 Err(RegistryError::UnsupportedArch(_))
@@ -14259,8 +14280,10 @@ mod tests {
 
     #[test]
     fn kernel_registry_explicit_arch_and_module_rejection() {
+        // gfx1200 is supported (fork addition); gfx1101 remains the
+        // unsupported-arch example.
         assert!(matches!(
-            lookup("gfx1200", "rmsnorm", ""),
+            lookup("gfx1101", "rmsnorm", ""),
             Err(RegistryError::UnsupportedArch(_))
         ));
         assert!(matches!(

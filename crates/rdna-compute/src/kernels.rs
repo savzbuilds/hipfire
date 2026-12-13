@@ -5038,6 +5038,9 @@ pub const QWEN4_MOE_SYM_CHECK_GFX1201_ENTRY_DECL: &str =
 /// The same declaration under the gfx1100 entry name.
 pub const QWEN4_MOE_SYM_CHECK_GFX1100_ENTRY_DECL: &str =
     "extern \"C\" __global__ void qwen4_moe_sym_check_gfx1100(";
+/// The same declaration under the gfx1200 entry name (fork addition).
+pub const QWEN4_MOE_SYM_CHECK_GFX1200_ENTRY_DECL: &str =
+    "extern \"C\" __global__ void qwen4_moe_sym_check_gfx1200(";
 /// The symmetric-grid header checker assembled for gfx1100: the gfx1201 body (arch-neutral HIP:
 /// one 256-thread block per 256 headers, `__syncthreads_or`, no wave-size construct) with ONLY
 /// its exact arch guard removed and ONLY its entry renamed to `qwen4_moe_sym_check_gfx1100`. The
@@ -5062,6 +5065,33 @@ pub fn qwen4_moe_sym_check_gfx1100_src() -> &'static str {
         unguarded.replacen(
             QWEN4_MOE_SYM_CHECK_GFX1201_ENTRY_DECL,
             QWEN4_MOE_SYM_CHECK_GFX1100_ENTRY_DECL,
+            1,
+        )
+    });
+    &SRC
+}
+/// The gfx1200 checker source assembled from the gfx1201 body (fork
+/// addition, same law as the gfx1100 assembly): guard stripped, entry
+/// renamed; the compiler's own gfx1200 macros stay intact.
+pub fn qwen4_moe_sym_check_gfx1200_src() -> &'static str {
+    static SRC: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        let src = QWEN4_MOE_SYM_CHECK_GFX1201_SRC;
+        assert_eq!(
+            src.matches("qwen4_moe_sym_check_gfx1201").count(),
+            1,
+            "the gfx1201 checker entry name drifted from the source"
+        );
+        let unguarded = strip_exact_arch_guard(src, QWEN4_MOE_SYM_CHECK_GFX1201_ARCH_GUARD);
+        assert_eq!(
+            unguarded
+                .matches(QWEN4_MOE_SYM_CHECK_GFX1201_ENTRY_DECL)
+                .count(),
+            1,
+            "the gfx1201 checker entry declaration drifted from the source"
+        );
+        unguarded.replacen(
+            QWEN4_MOE_SYM_CHECK_GFX1201_ENTRY_DECL,
+            QWEN4_MOE_SYM_CHECK_GFX1200_ENTRY_DECL,
             1,
         )
     });

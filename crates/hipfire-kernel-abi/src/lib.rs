@@ -60,10 +60,11 @@ pub enum Arch {
     Gfx1150,
     Gfx1151,
     Gfx1201,
+    Gfx1200,
 }
 
 impl Arch {
-    pub const ALL: [Arch; 4] = [Arch::Gfx1100, Arch::Gfx1150, Arch::Gfx1151, Arch::Gfx1201];
+    pub const ALL: [Arch; 5] = [Arch::Gfx1100, Arch::Gfx1150, Arch::Gfx1151, Arch::Gfx1201, Arch::Gfx1200];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -71,6 +72,7 @@ impl Arch {
             Arch::Gfx1150 => "gfx1150",
             Arch::Gfx1151 => "gfx1151",
             Arch::Gfx1201 => "gfx1201",
+            Arch::Gfx1200 => "gfx1200",
         }
     }
 
