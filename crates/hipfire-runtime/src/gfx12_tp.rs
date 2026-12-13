@@ -162,13 +162,21 @@ impl Gpus {
             .map(|m| m.len() != EMBEDDED_SPSC_HSACO.len() as u64)
             .unwrap_or(true);
         if needs_write {
-            let tmp = std::env::temp_dir()
-                .join(format!("hipfire-spsc_mailbox-v2.{}.tmp", std::process::id()));
+            let tmp = std::env::temp_dir().join(format!(
+                "hipfire-spsc_mailbox-v2.{}.tmp",
+                std::process::id()
+            ));
             std::fs::write(&tmp, EMBEDDED_SPSC_HSACO).map_err(|e| {
-                HipError::new(0, &format!("gfx12-spsc: failed to stage embedded hsaco: {e}"))
+                HipError::new(
+                    0,
+                    &format!("gfx12-spsc: failed to stage embedded hsaco: {e}"),
+                )
             })?;
             std::fs::rename(&tmp, &target).map_err(|e| {
-                HipError::new(0, &format!("gfx12-spsc: failed to rename staged hsaco: {e}"))
+                HipError::new(
+                    0,
+                    &format!("gfx12-spsc: failed to rename staged hsaco: {e}"),
+                )
             })?;
         }
         Ok(target)
@@ -276,6 +284,12 @@ impl Gpus {
         // borrowed for the duration of the collective enqueue.
         let st0 = unsafe { gfx12_hip::HipStream::from_raw(stream_ptrs[0]) };
         let st1 = unsafe { gfx12_hip::HipStream::from_raw(stream_ptrs[1]) };
+        static LOGGED: std::sync::Once = std::sync::Once::new();
+        LOGGED.call_once(|| {
+            eprintln!(
+                "[gfx12-spsc] active on all_reduce_sum_f32_gfx12 (count={count}, devices={device_ids:?})"
+            );
+        });
         transport
             .all_reduce_pair(
                 &mut buf0,
@@ -314,6 +328,12 @@ impl Gpus {
         // borrowed for the duration of the collective enqueue.
         let st0 = unsafe { gfx12_hip::HipStream::from_raw(stream_ptrs[0]) };
         let st1 = unsafe { gfx12_hip::HipStream::from_raw(stream_ptrs[1]) };
+        static LOGGED: std::sync::Once = std::sync::Once::new();
+        LOGGED.call_once(|| {
+            eprintln!(
+                "[gfx12-spsc] active on all_reduce_sum_f32_add_gfx12 (count={count}, devices={device_ids:?})"
+            );
+        });
         transport
             .all_reduce_add_from_partials(
                 &part0,
@@ -324,9 +344,7 @@ impl Gpus {
                 gfx12_comm::CommDType::F32,
                 [&st0, &st1],
             )
-            .map_err(|e| {
-                HipError::new(0, &format!("gfx12-spsc all_reduce_add_from_partials: {e}"))
-            })
+            .map_err(|e| HipError::new(0, &format!("gfx12-spsc all_reduce_add_from_partials: {e}")))
     }
 }
 
